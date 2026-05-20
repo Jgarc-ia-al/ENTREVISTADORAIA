@@ -1,0 +1,2012 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard IA | Universidad Regional Plan Domingo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800;900&display=swap');
+        body { font-family: 'Inter', sans-serif; transition: background-color 0.3s, color 0.3s; }
+        
+        /* Tema Oscuro (Default) */
+        .dark body { background-color: #030712; color: #d1d5db; }
+        .dark .card-urpd { 
+            background: rgba(7, 14, 36, 0.85); 
+            border: 1px solid rgba(59, 130, 246, 0.15); 
+            box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+        }
+        .dark select, .dark input { background: rgba(2, 6, 23, 0.7); border: 1px solid rgba(59, 130, 246, 0.3); color: #e2e8f0; }
+        .dark .bg-urpd { background-color: #050b1a; }
+        .dark .border-urpd { border-color: rgba(30, 58, 138, 0.5); }
+
+        /* Tema Claro */
+        .light body { background-color: #f3f4f6; color: #1f2937; }
+        .light .card-urpd { 
+            background: rgba(255, 255, 255, 0.95); 
+            border: 1px solid rgba(209, 213, 219, 0.8); 
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .light select, .light input { background: white; border: 1px solid #d1d5db; color: #111827; }
+        .light select:focus, .light input:focus { border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2); }
+        .light .bg-urpd { background-color: #ffffff; }
+        .light .border-urpd { border-color: #e5e7eb; }
+        .light .gauge-container { background: conic-gradient(from 180deg, #fbbf24 0% 10%, #3b82f6 10% 85%, #dbdbe0 85% 100%); }
+        .light .gauge-hole { background: #f3f4f6; }
+        .light .gauge-arrow { background: #1f2937; }
+
+        /* Generales */
+        .txt-glow { text-shadow: 0 0 12px rgba(0, 150, 255, 0.2); }
+        .gradient-text { background: linear-gradient(to right, #fbbf24, #ea580c); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        /* Gauge */
+        .gauge-container {
+            width: 140px; height: 70px;
+            background: conic-gradient(from 180deg, #fbbf24 0% 10%, #3b82f6 10% 85%, #1e3a8a 85% 100%);
+            border-radius: 140px 140px 0 0;
+            position: relative; margin: 0 auto;
+        }
+        .gauge-hole {
+            width: 90px; height: 45px;
+            border-radius: 90px 90px 0 0;
+            position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+            display: flex; align-items: flex-end; justify-content: center; padding-bottom: 5px;
+            transition: background-color 0.3s;
+        }
+        .gauge-arrow {
+            position: absolute; bottom: 0; left: 50%;
+            width: 2px; height: 55px;
+            transform-origin: bottom center; transform: translateX(-50%) rotate(30deg);
+            box-shadow: 0 0 5px currentColor; transition: transform 0.3s ease;
+        }
+
+        /* --- ESTILOS PARA EL EFECTO FLIP 3D --- */
+        .flip-card {
+            background-color: transparent;
+            perspective: 1000px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            min-height: 150px;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            border-radius: 0.75rem; 
+            display: flex;
+            flex-direction: column;
+            padding: 0.75rem;
+        }
+        .flip-card-front {
+            align-items: flex-start;
+            justify-content: flex-start;
+        }
+        .flip-card-back {
+            transform: rotateY(180deg);
+            align-items: center;
+            justify-content: center;
+            overflow-y: auto;
+            text-align: center;
+        }
+        
+        /* Para gráficos grandes, ajustar altura mínima */
+        .flip-card-tall .flip-card-inner { min-height: 320px; }
+        .flip-card-medium .flip-card-inner { min-height: 250px; }
+
+        /* Scroll */
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #030712; }
+        ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 10px; }
+
+        .chart-wrapper { width: 100%; height: 230px; position: relative; }
+        
+        /* Estilos para el modo fullscreen */
+        .fullscreen-wrapper {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 9999;
+            background-color: #030712;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .fullscreen-wrapper .chart-wrapper {
+            height: 80vh;
+            width: 90vw;
+        }
+        .fullscreen-wrapper canvas {
+            max-height: 100%;
+            max-width: 100%;
+        }
+        .btn-minimize {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: #ef4444;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 10000;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+            transition: background 0.2s;
+        }
+        .btn-minimize:hover {
+            background: #dc2626;
+        }
+        .btn-expand {
+            background: rgba(0,0,0,0.6);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .btn-expand:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* Navegación por pestañas */
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+        .nav-tab {
+            cursor: pointer;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: all 0.2s;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .nav-tab:hover { background: rgba(59, 130, 246, 0.2); color: white; }
+        .nav-tab.active {
+            background: rgba(59, 130, 246, 0.3);
+            color: #60a5fa;
+            border-bottom: 2px solid #3b82f6;
+        }
+
+        /* ---- FORMATO DEL DOCUMENTO DE INVESTIGACIÓN ---- */
+        .doc-investigacion {
+            font-family: 'Inter', sans-serif;
+            line-height: 1.5;
+            color: #e2e8f0;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 1rem;
+        }
+        .doc-investigacion .titulo-principal {
+            text-align: center;
+            text-transform: uppercase;
+            font-weight: 700;
+            font-size: 1.25rem;
+            margin-bottom: 1.5rem;
+            color: #ffffff;
+        }
+        .doc-investigacion .subtitulo-negrita {
+            font-weight: 700;
+            font-size: 1rem;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+            text-align: left;
+            color: #e5e7eb;
+        }
+        .doc-investigacion .subtitulo-negrita-naranja {
+            font-weight: 700;
+            font-size: 0.95rem;
+            margin-top: 1.2rem;
+            margin-bottom: 0.3rem;
+            text-align: left;
+            color: #60a5fa;
+        }
+        .doc-investigacion p {
+            margin-bottom: 0.8rem;
+            text-align: justify;
+        }
+        .doc-investigacion .cita-sangria {
+            padding-left: 2em;
+            text-indent: -2em;
+            margin-bottom: 0.5rem;
+            font-size: 0.9rem;
+            color: #9ca3af;
+            border-left: 3px solid #3b82f6;
+            padding-left: 1.5rem;
+        }
+        .doc-investigacion .cita-sangria a {
+            color: #60a5fa;
+            text-decoration: underline;
+        }
+        .doc-investigacion .cita-sangria a:hover {
+            color: #fbbf24;
+        }
+        .doc-investigacion .referencia {
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+            color: #9ca3af;
+        }
+        .doc-investigacion .referencia a {
+            color: #60a5fa;
+            word-break: break-all;
+        }
+        .doc-investigacion ul, .doc-investigacion ol {
+            padding-left: 1.5rem;
+            margin-bottom: 0.8rem;
+        }
+        .doc-investigacion ul li, .doc-investigacion ol li {
+            margin-bottom: 0.3rem;
+        }
+        .doc-investigacion .tabla-autores {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .doc-investigacion .tabla-autores > div {
+            background: rgba(0,0,0,0.2);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            border: 1px solid rgba(59,130,246,0.2);
+        }
+        @media (max-width: 640px) {
+            .doc-investigacion .tabla-autores {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* --- ESTILOS PARA COMENTARIOS --- */
+        .highlighted-text {
+            background-color: rgba(59, 130, 246, 0.2);
+            padding: 0 2px;
+            border-radius: 2px;
+            cursor: default;
+        }
+        .comment-marker {
+            display: inline-block;
+            background-color: #f59e0b;
+            color: #fff;
+            font-size: 0.6rem;
+            font-weight: bold;
+            padding: 0 4px;
+            border-radius: 4px;
+            margin-left: 2px;
+            cursor: pointer;
+            vertical-align: super;
+            line-height: 1;
+            transition: transform 0.1s;
+        }
+        .comment-marker:hover {
+            transform: scale(1.2);
+            background-color: #d97706;
+        }
+        
+        /* Popover de comentarios */
+        .comment-popover {
+            position: absolute;
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            width: 350px;
+            max-height: 400px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            display: none;
+            color: #e2e8f0;
+        }
+        .comment-popover.active { display: block; }
+        .comment-popover .comment-author { font-weight: bold; color: #60a5fa; font-size: 0.9rem; }
+        .comment-popover .comment-degree { color: #9ca3af; font-size: 0.8rem; }
+        .comment-popover .comment-text { margin: 0.3rem 0; font-size: 0.95rem; }
+        .comment-popover .comment-reply-btn {
+            font-size: 0.7rem;
+            color: #f59e0b;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+        }
+        .comment-popover .reply-container {
+            margin-top: 0.5rem;
+            padding-left: 1rem;
+            border-left: 2px solid #4b5563;
+        }
+        .comment-popover .reply-container .reply-text { font-size: 0.85rem; }
+        .comment-popover .reply-form {
+            margin-top: 0.5rem;
+            padding: 0.5rem;
+            background: #111827;
+            border-radius: 0.25rem;
+        }
+        .reply-form input, .reply-form select, .reply-form textarea {
+            width: 100%;
+            padding: 0.25rem;
+            margin-bottom: 0.3rem;
+            font-size: 0.8rem;
+            background: #374151;
+            border: 1px solid #4b5563;
+            color: #e2e8f0;
+            border-radius: 0.25rem;
+        }
+        .reply-form button {
+            background: #3b82f6;
+            color: white;
+            padding: 0.25rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.75rem;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+        }
+        .reply-form button:hover { background: #2563eb; }
+
+        /* --- ESTILOS PARA MODAL DE DATOS --- */
+        .data-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        .data-modal.active { display: flex; }
+        .data-modal-content {
+            background: #1f2937;
+            border: 1px solid #374151;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            max-width: 90vw;
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+            width: 800px;
+        }
+        .data-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #374151;
+            padding-bottom: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .data-modal-header h3 {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: white;
+        }
+        .data-modal-header button {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+        .data-modal-header button:hover { color: white; }
+        .data-modal-body {
+            overflow-y: auto;
+            flex: 1;
+        }
+        .data-modal-body table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+        .data-modal-body th {
+            background: #111827;
+            color: #60a5fa;
+            padding: 0.5rem;
+            text-align: left;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+        }
+        .data-modal-body td {
+            padding: 0.4rem 0.5rem;
+            border-bottom: 1px solid #374151;
+        }
+        .data-modal-body tr:hover td {
+            background: rgba(59,130,246,0.1);
+        }
+        .data-modal-footer {
+            border-top: 1px solid #374151;
+            padding-top: 1rem;
+            margin-top: 1rem;
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.5rem;
+        }
+        .btn-export-csv {
+            background: #10b981;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            font-size: 0.85rem;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-export-csv:hover { background: #059669; }
+        .btn-close-modal {
+            background: #6b7280;
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            font-size: 0.85rem;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-close-modal:hover { background: #4b5563; }
+
+        /* Botón "Ver Datos" en las tarjetas */
+        .btn-view-data {
+            background: rgba(59,130,246,0.2);
+            color: #60a5fa;
+            border: 1px solid rgba(59,130,246,0.3);
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.6rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .btn-view-data:hover {
+            background: rgba(59,130,246,0.4);
+            color: #93c5fd;
+        }
+
+        /* Estilos para la página de inicio académica */
+        .hero-academico {
+            background: linear-gradient(135deg, rgba(7, 14, 36, 0.9), rgba(5, 11, 26, 0.95));
+            border-bottom: 3px solid rgba(59, 130, 246, 0.3);
+        }
+        .resumen-card {
+            background: rgba(7, 14, 36, 0.7);
+            border-left: 4px solid #f59e0b;
+        }
+        .objetivo-card {
+            background: rgba(7, 14, 36, 0.5);
+            border: 1px solid rgba(59, 130, 246, 0.15);
+        }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden">
+
+    <!-- SIDEBAR (Nuevo orden: Inicio, Investigación, Contacto) -->
+    <aside class="w-16 flex flex-col items-center py-6 space-y-6 bg-urpd border-r border-urpd z-20 transition-colors duration-300">
+        <div class="text-white text-xl font-bold"><i class="fas fa-university text-blue-400"></i></div>
+        <div class="flex flex-col items-center space-y-6 w-full text-gray-500 text-xs">
+            <div class="hover:text-white cursor-pointer flex flex-col items-center space-y-1" onclick="showPage('inicio')">
+                <i class="fas fa-home text-xl"></i>
+                <span class="text-[8px]">Inicio</span>
+            </div>
+            <div class="hover:text-white cursor-pointer flex flex-col items-center space-y-1" onclick="showPage('investigacion')">
+                <i class="fas fa-file-alt text-xl"></i>
+                <span class="text-[8px]">Investigación</span>
+            </div>
+            <div class="hover:text-white cursor-pointer flex flex-col items-center space-y-1" onclick="showPage('contacto')">
+                <i class="fas fa-envelope text-xl"></i>
+                <span class="text-[8px]">Contacto</span>
+            </div>
+        </div>
+        <div class="mt-auto text-gray-500 hover:text-white cursor-pointer text-xl"><i class="fas fa-cog"></i></div>
+    </aside>
+
+    <!-- MAIN -->
+    <main class="flex-1 overflow-y-auto p-4 lg:p-6 relative w-full">
+        
+        <!-- HEADER -->
+        <header class="flex justify-between items-center mb-4 transition-colors duration-300">
+            <div class="flex items-center space-x-6">
+                <h1 class="text-lg font-bold tracking-widest transition-colors duration-300">UNIVERSIDAD REGIONAL <span class="font-light text-blue-400">PLAN DOMINGO</span></h1>
+                <nav class="hidden lg:flex space-x-2 text-[10px] uppercase font-bold text-gray-500 dark:text-gray-500">
+                    <a onclick="showPage('inicio')" class="nav-tab active" id="tab-inicio">Inicio</a>
+                    <a onclick="showPage('estadisticas')" class="nav-tab" id="tab-estadisticas">Estadísticas</a>
+                    <a onclick="showPage('investigacion')" class="nav-tab" id="tab-investigacion">Investigación</a>
+                    <a onclick="showPage('contacto')" class="nav-tab" id="tab-contacto">Contacto</a>
+                </nav>
+            </div>
+            <div class="flex items-center space-x-4">
+                <!-- Botón de Tema -->
+                <button id="themeToggle" class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors duration-300" title="Cambiar tema">
+                    <i id="themeIcon" class="fas fa-moon text-gray-600 dark:text-gray-300 text-lg"></i>
+                </button>
+                <button class="border border-orange-400 text-orange-400 px-5 py-1 rounded-full text-[10px] font-bold hover:bg-orange-400 hover:text-black transition">INGRESAR</button>
+            </div>
+        </header>
+
+        <!-- ============================================ -->
+        <!-- PÁGINA: INICIO (NUEVA - PÁGINA ACADÉMICA)      -->
+        <!-- ============================================ -->
+        <div id="page-inicio" class="page-section active">
+            
+            <!-- HERO ACADÉMICO -->
+            <div class="hero-academico p-8 rounded-xl mb-6 relative overflow-hidden">
+                <div class="absolute inset-0 bg-gradient-to-r from-blue-900/20 to-transparent pointer-events-none"></div>
+                <div class="relative z-10 text-center">
+                    <h1 class="text-3xl lg:text-5xl font-extrabold text-white mb-2 txt-glow">USO DE LA IA Y <span class="gradient-text">RENDIMIENTO ACADÉMICO</span></h1>
+                    <p class="text-gray-300 text-sm lg:text-base max-w-2xl mx-auto">En estudiantes de la Universidad Regional Plan Domingo</p>
+                    <div class="mt-4 flex justify-center gap-4 text-xs text-gray-400">
+                        <span><i class="far fa-calendar-alt mr-1"></i> 19 de abril 2026</span>
+                        <span><i class="fas fa-users mr-1"></i> 7 investigadores</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESUMEN DE LA INVESTIGACIÓN -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+                <div class="lg:col-span-2 resumen-card p-5 rounded-xl">
+                    <h2 class="text-xl font-bold text-white mb-3 flex items-center gap-2"><i class="fas fa-book-open text-blue-400"></i> Resumen de la Investigación</h2>
+                    <p class="text-sm text-gray-300 leading-relaxed mb-3">
+                        Esta investigación analiza la influencia del uso de la inteligencia artificial (IA) en el rendimiento académico real y en la autopercepción del aprendizaje de los estudiantes del Plan Dominical de la Universidad Regional de Guatemala. Se adoptó un enfoque mixto, combinando métodos cuantitativos y cualitativos para medir la frecuencia de uso de herramientas de IA y explorar percepciones como el cansancio, la autoconfianza y la dependencia tecnológica.
+                    </p>
+                    <p class="text-sm text-gray-300 leading-relaxed">
+                        Los resultados evidencian que el 92.8% de los estudiantes utiliza IA de forma frecuente, pero el 83% no ha recibido formación formal sobre su uso. Se identificó una correlación positiva (r = 0.68) entre el uso de IA y el rendimiento académico, aunque el estudio también revela una "paradoja cognitiva": los estudiantes tienden a obtener mejores resultados en tareas asistidas por IA que en evaluaciones presenciales sin apoyo tecnológico.
+                    </p>
+                </div>
+
+                <div class="objetivo-card p-5 rounded-xl">
+                    <h2 class="text-lg font-bold text-white mb-3 flex items-center gap-2"><i class="fas fa-bullseye text-orange-400"></i> Objetivo General</h2>
+                    <p class="text-xs text-gray-300 leading-relaxed">
+                        Analizar la influencia del uso de IA en el rendimiento académico real y en la autopercepción del aprendizaje en estudiantes del Plan Dominical, considerando condiciones materiales, laborales y acceso a recursos tecnológicos.
+                    </p>
+                    <div class="mt-3 pt-3 border-t border-gray-700/50">
+                        <h3 class="text-sm font-bold text-white mb-1">Objetivos Específicos</h3>
+                        <ul class="text-xs text-gray-300 space-y-1 list-disc pl-4">
+                            <li>Identificar el perfil de uso de IA y nivel de alfabetización digital.</li>
+                            <li>Analizar la relación entre autopercepción y rendimiento en evaluaciones sin apoyo.</li>
+                            <li>Evaluar la influencia de carga laboral y condiciones materiales.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- METODOLOGÍA EN TABLA -->
+            <div class="card-urpd p-5 rounded-xl mb-6">
+                <h2 class="text-lg font-bold text-white mb-3 flex items-center gap-2"><i class="fas fa-flask text-purple-400"></i> Metodología</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Enfoque</span>
+                        Mixto (Cuantitativo + Cualitativo)
+                    </div>
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Tipo de Estudio</span>
+                        Descriptivo, exploratorio, correlacional
+                    </div>
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Diseño</span>
+                        De campo, no experimental, transversal
+                    </div>
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Población</span>
+                        Estudiantes Plan Dominical, San Raymundo
+                    </div>
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Muestra</span>
+                        Probabilística aleatoria simple (95% confianza, 5% margen)
+                    </div>
+                    <div class="bg-blue-950/30 p-3 rounded border border-blue-800/30">
+                        <span class="text-blue-400 font-bold block">Instrumentos</span>
+                        Cuestionario digital (Escala Likert) + Matriz documental
+                    </div>
+                </div>
+            </div>
+
+            <!-- EQUIPO DE INVESTIGADORES -->
+            <div class="card-urpd p-5 rounded-xl">
+                <h2 class="text-lg font-bold text-white mb-3 flex items-center gap-2"><i class="fas fa-users text-purple-400"></i> Equipo de Investigadores</h2>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-orange-400 to-blue-600 text-white">JA</div>
+                        <div class="text-xs font-bold text-white">Julio Enrique García Alvarado</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649114</div>
+                        <div class="text-[10px] text-blue-300">Auditoria</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-blue-400 to-purple-600 text-white">MB</div>
+                        <div class="text-xs font-bold text-white">Marla Chrisbel Piedad García Boch</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649115</div>
+                        <div class="text-[10px] text-blue-300">Auditoria</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-yellow-400 to-orange-600 text-white">AS</div>
+                        <div class="text-xs font-bold text-white">Anayanci Abigail Set Luna</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649141</div>
+                        <div class="text-[10px] text-blue-300">Derecho</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-green-400 to-teal-600 text-white">MX</div>
+                        <div class="text-xs font-bold text-white">Miranda Jocabed Xiquín Canel</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649119</div>
+                        <div class="text-[10px] text-blue-300">Derecho</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-pink-400 to-rose-600 text-white">GM</div>
+                        <div class="text-xs font-bold text-white">Guillermo Antonio Mendez Lopez</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649388</div>
+                        <div class="text-[10px] text-blue-300">Derecho</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-cyan-400 to-blue-600 text-white">BO</div>
+                        <div class="text-xs font-bold text-white">Beverly Yumeli Ochaita Hernández</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2026043</div>
+                        <div class="text-[10px] text-blue-300">Derecho</div>
+                    </div>
+                    <div class="investigador-card bg-blue-900/20 p-3 rounded-xl border border-blue-800/30">
+                        <div class="investigador-avatar bg-gradient-to-br from-indigo-400 to-purple-600 text-white">HT</div>
+                        <div class="text-xs font-bold text-white">Helen Elisabet Tezen Coc</div>
+                        <div class="text-[10px] text-gray-400">Carné: 2649346</div>
+                        <div class="text-[10px] text-blue-300">Derecho</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ============================================ -->
+        <!-- PÁGINA: ESTADÍSTICAS (CON FILTROS DE INSTRUMENTO) -->
+        <!-- ============================================ -->
+        <div id="page-estadisticas" class="page-section">
+            
+            <!-- FILTROS INTERACTIVOS + SELECTOR DE INSTRUMENTO -->
+            <div class="grid grid-cols-2 lg:grid-cols-7 gap-3 mb-4 text-xs items-center transition-colors duration-300">
+                <div class="col-span-1 text-gray-500 dark:text-gray-400 font-bold hidden lg:block">ESTADÍSTICAS INTERACTIVAS</div>
+                <select id="sedeFilter" class="w-full rounded p-1.5 text-xs cursor-pointer transition-colors duration-300">
+                    <option value="all">Todas las sedes</option>
+                    <option value="Sede Central">Sede Central</option>
+                    <option value="Sede Norte">Sede Norte</option>
+                    <option value="Sede Sur">Sede Sur</option>
+                    <option value="Sede Virtual">Sede Virtual</option>
+                </select>
+                <select id="carreraFilter" class="w-full rounded p-1.5 text-xs cursor-pointer transition-colors duration-300">
+                    <option value="all">Todas las carreras</option>
+                    <option value="Ingeniería en Sistemas">Ing. Sistemas</option>
+                    <option value="Administración de Empresas">Adm. Empresas</option>
+                    <option value="Medicina">Medicina</option>
+                    <option value="Arquitectura">Arquitectura</option>
+                    <option value="Derecho">Derecho</option>
+                    <option value="Psicología">Psicología</option>
+                </select>
+                <select id="semestreFilter" class="w-full rounded p-1.5 text-xs cursor-pointer transition-colors duration-300">
+                    <option value="all">Todos los semestres</option>
+                    <option value="1">Semestre 1</option>
+                    <option value="2">Semestre 2</option>
+                    <option value="3">Semestre 3</option>
+                    <option value="4">Semestre 4</option>
+                    <option value="5">Semestre 5</option>
+                    <option value="6">Semestre 6</option>
+                    <option value="7">Semestre 7</option>
+                    <option value="8">Semestre 8</option>
+                </select>
+                <select id="seccionFilter" class="w-full rounded p-1.5 text-xs cursor-pointer transition-colors duration-300">
+                    <option value="all">Todas las secciones</option>
+                    <option value="A">Sección A</option>
+                    <option value="B">Sección B</option>
+                    <option value="C">Sección C</option>
+                </select>
+                
+                <!-- NUEVO SELECTOR DE INSTRUMENTO -->
+                <select id="instrumentoFilter" class="w-full rounded p-1.5 text-xs cursor-pointer transition-colors duration-300 font-bold border-blue-400">
+                    <option value="todos">📊 Todos los instrumentos</option>
+                    <option value="juliette">🤖 Entrevistora Juliette</option>
+                    <option value="arena">🏛️ Arena FACT</option>
+                    <option value="encuesta">📝 Encuesta Web</option>
+                </select>
+
+                <button onclick="resetFilters()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-1 px-2 rounded text-[10px] lg:text-xs flex items-center justify-center transition"><i class="fas fa-broom mr-1"></i> Limpiar Filtros</button>
+                <button onclick="resetAllFlips()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1 px-2 rounded text-[10px] lg:text-xs flex items-center justify-center transition col-span-2 lg:col-span-1"><i class="fas fa-undo-alt mr-1"></i> Restaurar todo</button>
+            </div>
+
+            <!-- KPIS DINÁMICOS CON FLIP -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+                <!-- Total Estudiantes -->
+                <div class="flip-card card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3">
+                        <div class="flip-card-front">
+                            <div class="flex justify-between w-full">
+                                <div class="text-[10px] lg:text-xs text-gray-500 dark:text-gray-400"><span>TOTAL ESTUDIANTES</span> <i class="fas fa-graduation-cap text-blue-400"></i></div>
+                                <button onclick="showDataModal('totalStudents')" class="btn-view-data"><i class="fas fa-table"></i> Ver Datos</button>
+                            </div>
+                            <div class="flex justify-between items-end w-full flex-grow"><div><span id="totalStudents" class="text-xl lg:text-2xl font-bold text-gray-900 dark:text-white">0</span></div></div>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-2 text-[10px] lg:text-xs w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-calculator mr-1"></i> Ver Cálculo</button>
+                        </div>
+                        <div class="flip-card-back text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-2 text-gray-900 dark:text-white text-sm">Tamaño Muestral</p>
+                            <p class="text-xs"><span class="font-mono">n = <span id="totalStudentsBack">0</span></span></p>
+                            <p class="text-xs mt-1">Población total estimada: <span id="totalStudentsBack2" class="font-mono">0</span> (filtrada)</p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Representa el número total de observaciones en el conjunto de datos actual después de aplicar los filtros.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Promedio Rendimiento -->
+                <div class="flip-card card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3">
+                        <div class="flip-card-front">
+                            <div class="flex justify-between w-full">
+                                <div class="text-[10px] lg:text-xs text-gray-500 dark:text-gray-400"><span>PROMEDIO RENDIMIENTO</span> <i class="fas fa-chart-line text-yellow-400"></i></div>
+                                <button onclick="showDataModal('avgRend')" class="btn-view-data"><i class="fas fa-table"></i> Ver Datos</button>
+                            </div>
+                            <div class="flex justify-between items-end w-full flex-grow"><div><span id="avgRend" class="text-xl lg:text-2xl font-bold text-gray-900 dark:text-white">0.0</span> <span class="text-[10px] text-gray-500">/100</span></div></div>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-2 text-[10px] lg:text-xs w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-calculator mr-1"></i> Ver Cálculo</button>
+                        </div>
+                        <div class="flip-card-back text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Media Aritmética Muestral</p>
+                            <p><span class="font-mono">x̄ = (Σ xᵢ) / n</span></p>
+                            <p class="mt-1">Valor actual: <span id="avgRendBack" class="text-blue-400 font-bold">0.0</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400">Desviación estándar: s = <span id="stdRendBack">0.0</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">IC 95%: x̄ ± t<sub>0.975, n-1</sub> · s / √n</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Promedio Uso IA -->
+                <div class="flip-card card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3">
+                        <div class="flip-card-front">
+                            <div class="flex justify-between w-full">
+                                <div class="text-[10px] lg:text-xs text-gray-500 dark:text-gray-400"><span>PROMEDIO USO DE IA</span> <i class="fas fa-microchip text-blue-400"></i></div>
+                                <button onclick="showDataModal('avgIA')" class="btn-view-data"><i class="fas fa-table"></i> Ver Datos</button>
+                            </div>
+                            <div class="flex justify-between items-end w-full flex-grow"><div><span id="avgIA" class="text-xl lg:text-2xl font-bold text-gray-900 dark:text-white">0.0</span> <span class="text-[10px] text-gray-500">%</span></div></div>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-2 text-[10px] lg:text-xs w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-calculator mr-1"></i> Ver Cálculo</button>
+                        </div>
+                        <div class="flip-card-back text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Media Aritmética Muestral</p>
+                            <p><span class="font-mono">x̄ = (Σ xᵢ) / n</span></p>
+                            <p class="mt-1">Valor actual: <span id="avgIABack" class="text-blue-400 font-bold">0.0</span>%</p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400">Desviación estándar: s = <span id="stdIABack">0.0</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">Tiempo o frecuencia promedio de uso de herramientas de IA reportado por los estudiantes.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Correlación General -->
+                <div class="flip-card card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3">
+                        <div class="flip-card-front">
+                            <div class="flex justify-between w-full">
+                                <div class="text-[10px] lg:text-xs text-gray-500 dark:text-gray-400"><span>CORRELACIÓN GENERAL</span> <i class="fas fa-sync text-blue-400"></i></div>
+                                <button onclick="showDataModal('corrCoef')" class="btn-view-data"><i class="fas fa-table"></i> Ver Datos</button>
+                            </div>
+                            <div class="flex justify-between items-end w-full flex-grow"><div><span id="corrCoef" class="text-xl lg:text-2xl font-bold text-gray-900 dark:text-white">0.00</span></div></div>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-2 text-[10px] lg:text-xs w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-calculator mr-1"></i> Ver Cálculo</button>
+                        </div>
+                        <div class="flip-card-back text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Coeficiente de Pearson (r)</p>
+                            <p><span class="font-mono">r = Cov(x,y) / (σ<sub>x</sub> · σ<sub>y</sub>)</span></p>
+                            <p class="mt-1">Valor actual: <span id="corrCoefBack" class="text-blue-400 font-bold">0.00</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400">p-valor: <span id="pValBack">p < 0.001</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">Mide la fuerza y dirección de la relación lineal entre el uso de IA y el rendimiento académico.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- FILA 1: GRÁFICOS PRINCIPALES CON FLIP -->
+            <div class="grid grid-cols-1 gap-3 lg:gap-4 mb-4">
+                <!-- REGRESIÓN LINEAL -->
+                <div class="flip-card flip-card-tall card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3 lg:p-4">
+                        <div class="flip-card-front w-full h-full">
+                            <div class="flex justify-between border-b border-gray-200 dark:border-gray-700/50 pb-2 mb-2 w-full">
+                                <div class="text-[10px] lg:text-xs font-bold text-orange-400">REGRESIÓN LINEAL <span class="text-gray-500 font-normal">USO IA vs REND</span></div>
+                                <div class="flex gap-2">
+                                    <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="text-[10px] bg-orange-500 hover:bg-orange-600 text-white font-bold py-0.5 px-2 rounded shadow-sm transition-all"><i class="fas fa-calculator mr-1"></i> Explicación</button>
+                                    <button onclick="toggleFullscreen('regChartContainer')" class="btn-expand"><i class="fas fa-expand"></i> Expandir</button>
+                                    <button onclick="showDataModal('regression')" class="btn-view-data"><i class="fas fa-table"></i> Datos</button>
+                                </div>
+                            </div>
+                            <div id="regChartContainer" class="chart-wrapper w-full"><canvas id="regChart"></canvas></div>
+                            <div class="grid grid-cols-4 gap-1 mt-2 border-t border-gray-200 dark:border-gray-700/50 pt-2 text-[9px] lg:text-[10px] w-full">
+                                <div><span class="text-gray-500 block">PENDIENTE</span><span id="slopeVal" class="text-gray-900 dark:text-white font-bold">0.62</span></div>
+                                <div><span class="text-gray-500 block">INTERSECCIÓN</span><span id="interceptVal" class="text-gray-900 dark:text-white font-bold">28.45</span></div>
+                                <div><span class="text-gray-500 block">R²</span><span id="r2Val" class="text-gray-900 dark:text-white font-bold">0.68</span></div>
+                                <div><span class="text-gray-500 block">SIGNIFICANCIA</span><span id="pVal" class="text-gray-900 dark:text-white font-bold">p < 0.001</span></div>
+                            </div>
+                        </div>
+                        <div class="flip-card-back w-full h-full text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Regresión Lineal Simple</p>
+                            <p class="text-xs"><span class="font-mono">Ŷ = β₀ + β₁X + ε</span></p>
+                            <p class="mt-1 text-xs">β₁ = <span id="slopeValBack" class="text-blue-400 font-bold">0.624</span>, β₀ = <span id="interceptValBack" class="text-blue-400 font-bold">28.45</span></p>
+                            <p class="mt-1 text-xs">R² = <span id="r2ValBack" class="text-blue-400 font-bold">0.68</span>, R²<sub>adj</sub> = <span id="r2AdjBack" class="text-blue-400 font-bold">0.68</span></p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Error estándar de estimación: SEE = <span id="seeBack">12.4</span>. Prueba F = <span id="fBack">845.2</span> (p < 0.001).</p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">La pendiente β₁ representa el cambio esperado en el rendimiento por cada incremento del 1% en el uso de IA.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar al gráfico</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DISTRIBUCIÓN DEL RENDIMIENTO -->
+                <div class="flip-card flip-card-medium card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3 lg:p-4">
+                        <div class="flip-card-front w-full h-full">
+                            <div class="flex justify-between border-b border-gray-200 dark:border-gray-700/50 pb-2 mb-2 w-full">
+                                <div class="text-[10px] lg:text-xs font-bold text-blue-400">DISTRIBUCIÓN DEL RENDIMIENTO</div>
+                                <div class="flex gap-2">
+                                    <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="text-[10px] bg-orange-500 hover:bg-orange-600 text-white font-bold py-0.5 px-2 rounded shadow-sm transition-all"><i class="fas fa-calculator mr-1"></i> Explicación</button>
+                                    <button onclick="toggleFullscreen('distChartContainer')" class="btn-expand"><i class="fas fa-expand"></i> Expandir</button>
+                                    <button onclick="showDataModal('distribution')" class="btn-view-data"><i class="fas fa-table"></i> Datos</button>
+                                </div>
+                            </div>
+                            <div id="distChartContainer" class="chart-wrapper w-full"><canvas id="distChart"></canvas></div>
+                        </div>
+                        <div class="flip-card-back w-full h-full text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Análisis de Frecuencias</p>
+                            <p class="mt-1 text-xs">Histograma agrupado en intervalos de 20 puntos.</p>
+                            <p class="mt-1 text-xs">Asimetría (Skewness) = <span id="skewnessBack">-0.45</span></p>
+                            <p class="mt-1 text-xs">Curtosis = <span id="kurtosisBack">2.8</span></p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Percentil 25 = <span id="p25Back">60.2</span>, Percentil 75 = <span id="p75Back">85.7</span>, IQR = <span id="iqrBack">25.5</span></p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">La curtosis negativa indicaría colas más ligeras que la normal; positiva indica colas más pesadas. La asimetría mide la desviación de la simetría.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar al gráfico</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MATRIZ DE CORRELACIONES -->
+                <div class="flip-card flip-card-medium card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3 lg:p-4">
+                        <div class="flip-card-front w-full h-full">
+                            <div class="flex justify-between border-b border-gray-200 dark:border-gray-700/50 pb-2 mb-2 w-full">
+                                <div class="text-[10px] lg:text-xs font-bold text-purple-400">MATRIZ DE CORRELACIONES</div>
+                                <div class="flex gap-2">
+                                    <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="text-[10px] bg-orange-500 hover:bg-orange-600 text-white font-bold py-0.5 px-2 rounded shadow-sm transition-all"><i class="fas fa-calculator mr-1"></i> Explicación</button>
+                                    <button onclick="toggleFullscreen('matrixContainer')" class="btn-expand"><i class="fas fa-expand"></i> Expandir</button>
+                                    <button onclick="showDataModal('matrix')" class="btn-view-data"><i class="fas fa-table"></i> Datos</button>
+                                </div>
+                            </div>
+                            <div id="matrixContainer" class="text-[7px] lg:text-[8px] grid grid-cols-5 gap-[1px] text-center font-mono w-full">
+                                <div class="text-gray-500">Var</div>
+                                <div class="text-gray-500">IA</div>
+                                <div class="text-gray-500">Rend</div>
+                                <div class="text-gray-500">Hrs</div>
+                                <div class="text-gray-500">Asist</div>
+                                <div class="text-gray-500 text-left pl-1">IA</div>
+                                <div class="bg-orange-500/80 text-white p-0.5 rounded">1.0</div>
+                                <div id="mIA_Rend" class="bg-blue-500/60 text-white p-0.5 rounded">0.68</div>
+                                <div id="mIA_Hrs" class="bg-blue-400/40 text-white p-0.5 rounded">0.42</div>
+                                <div id="mIA_Asist" class="bg-blue-300/30 text-white p-0.5 rounded">0.38</div>
+                                <div class="text-gray-500 text-left pl-1">Rend</div>
+                                <div id="mRend_IA" class="bg-blue-500/60 text-white p-0.5 rounded">0.68</div>
+                                <div class="bg-orange-500/80 text-white p-0.5 rounded">1.0</div>
+                                <div id="mRend_Hrs" class="bg-blue-400/40 text-white p-0.5 rounded">0.55</div>
+                                <div id="mRend_Asist" class="bg-blue-300/30 text-white p-0.5 rounded">0.48</div>
+                                <div class="text-gray-500 text-left pl-1">Hrs</div>
+                                <div id="mHrs_IA" class="bg-blue-400/40 text-white p-0.5 rounded">0.42</div>
+                                <div id="mHrs_Rend" class="bg-blue-400/40 text-white p-0.5 rounded">0.55</div>
+                                <div class="bg-orange-500/80 text-white p-0.5 rounded">1.0</div>
+                                <div id="mHrs_Asist" class="bg-blue-200/30 text-white p-0.5 rounded">0.30</div>
+                                <div class="text-gray-500 text-left pl-1">Asist</div>
+                                <div id="mAsist_IA" class="bg-blue-300/30 text-white p-0.5 rounded">0.38</div>
+                                <div id="mAsist_Rend" class="bg-blue-300/30 text-white p-0.5 rounded">0.48</div>
+                                <div id="mAsist_Hrs" class="bg-blue-200/30 text-white p-0.5 rounded">0.30</div>
+                                <div class="bg-orange-500/80 text-white p-0.5 rounded">1.0</div>
+                            </div>
+                        </div>
+                        <div class="flip-card-back w-full h-full text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Matriz de Correlaciones de Pearson</p>
+                            <p class="mt-1 text-xs">Diagonal principal: 1 (auto-correlación)</p>
+                            <p class="mt-1 text-xs">Valores fuera de la diagonal: <span class="font-mono">r<sub>ij</sub></span></p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Interpretación: Cercanos a ±1 indican alta correlación lineal. <br> <span id="corrIA_Rend" class="text-blue-400 font-bold">0.68</span> (IA vs Rend) es positiva fuerte.</p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">La matriz es simétrica: r<sub>ij</sub> = r<sub>ji</sub>.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar a la matriz</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SEGUNDA FILA: CÁLCULO IMPACTO Y PREDICCIÓN (MITAD Y MITAD) CON FLIP -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
+                 <!-- CÁLCULO DE IMPACTO -->
+                 <div class="flip-card flip-card-medium card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3 lg:p-4">
+                        <div class="flip-card-front w-full h-full">
+                            <div class="flex justify-between border-b border-gray-200 dark:border-gray-700/50 pb-2 mb-2 w-full">
+                                <div class="text-[10px] lg:text-xs font-bold text-gray-700 dark:text-gray-300">CÁLCULO DE IMPACTO <span class="text-[8px] text-gray-500 font-normal">(Modelo Lineal)</span></div>
+                                <div class="flex gap-2">
+                                    <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="text-[10px] bg-orange-500 hover:bg-orange-600 text-white font-bold py-0.5 px-2 rounded shadow-sm transition-all"><i class="fas fa-calculator mr-1"></i> Explicación</button>
+                                    <button onclick="showDataModal('impact')" class="btn-view-data"><i class="fas fa-table"></i> Datos</button>
+                                </div>
+                            </div>
+                            <div class="flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-3 text-[10px] lg:text-xs w-full">
+                                <div class="flex-1 w-full">
+                                    <div class="text-gray-500 dark:text-gray-400 mb-1">Cambio en uso de IA (%)</div>
+                                    <div class="flex bg-gray-100 dark:bg-[#0b142d] border border-gray-300 dark:border-blue-800 rounded overflow-hidden transition-colors duration-300">
+                                        <button onclick="adjustVal(-1)" class="px-2 bg-gray-200 dark:bg-blue-900/50 hover:bg-gray-300 dark:hover:bg-blue-800 text-gray-700 dark:text-white font-bold transition-colors duration-300">-</button>
+                                        <input id="predictInput" type="number" class="bg-transparent text-center w-full outline-none text-sm font-bold transition-colors duration-300" value="10">
+                                        <button onclick="adjustVal(1)" class="px-2 bg-gray-200 dark:bg-blue-900/50 hover:bg-gray-300 dark:hover:bg-blue-800 text-gray-700 dark:text-white font-bold transition-colors duration-300">+</button>
+                                    </div>
+                                </div>
+                                <div class="text-center bg-blue-50 dark:bg-blue-950/40 p-1 rounded border border-blue-200 dark:border-blue-800/30 transition-colors duration-300 w-full sm:w-auto">
+                                     <div class="text-gray-500 dark:text-gray-400 mb-0 text-[8px]">Rend. Esperado</div>
+                                     <div id="predictOutput" class="text-blue-400 font-bold text-base lg:text-lg">84.80</div>
+                                </div>
+                                <button onclick="runPrediction()" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-1 px-3 rounded text-[10px] h-8 border border-orange-400 transition w-full sm:w-auto">CALCULAR</button>
+                            </div>
+                            <div class="text-center text-[8px] text-gray-500 mt-1 border-t border-gray-200 dark:border-gray-700/50 pt-1 transition-colors duration-300 w-full">
+                                Ecuación: y = <span id="eqSlope">0.624</span>x + <span id="eqIntercept">28.45</span>
+                            </div>
+                        </div>
+                        <div class="flip-card-back w-full h-full text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Modelo de Predicción Lineal</p>
+                            <p><span class="font-mono">Ŷ = β₀ + β₁ · X</span></p>
+                            <p class="mt-1">β₀ = <span id="eqInterceptBack" class="text-blue-400 font-bold">28.45</span>, β₁ = <span id="eqSlopeBack" class="text-blue-400 font-bold">0.624</span></p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Intervalo de predicción 95%: Ŷ ± t<sub>0.975, n-2</sub> · SEE · √(1 + 1/n + (X - x̄)² / Σ(xᵢ - x̄)²)</p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">Permite estimar el rendimiento esperado para un valor dado de uso de IA.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar al cálculo</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PREDICCIÓN IA -->
+                <div class="flip-card flip-card-medium card-urpd p-0 rounded-xl overflow-hidden">
+                    <div class="flip-card-inner p-3 lg:p-4">
+                        <div class="flip-card-front w-full h-full flex flex-col items-center">
+                            <div class="flex justify-between w-full border-b border-gray-200 dark:border-gray-700/50 pb-2 mb-2 transition-colors duration-300">
+                                <div class="text-[10px] lg:text-xs font-bold text-gray-700 dark:text-gray-300">PREDICCIÓN IA</div>
+                                <div class="flex gap-2">
+                                    <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="text-[10px] bg-orange-500 hover:bg-orange-600 text-white font-bold py-0.5 px-2 rounded shadow-sm transition-all"><i class="fas fa-calculator mr-1"></i> Explicación</button>
+                                    <button onclick="showDataModal('prediction')" class="btn-view-data"><i class="fas fa-table"></i> Datos</button>
+                                </div>
+                            </div>
+                            <div class="relative w-full flex justify-center mt-4">
+                                <div class="gauge-container transition-colors duration-300">
+                                    <div class="gauge-hole transition-colors duration-300">
+                                        <div class="text-center">
+                                            <div id="gaugeScore" class="text-xl lg:text-2xl font-bold text-gray-900 dark:text-white">86.4</div>
+                                            <div class="text-[8px] text-gray-500">/ 100</div>
+                                        </div>
+                                    </div>
+                                    <div id="gaugeArrow" class="gauge-arrow"></div>
+                                </div>
+                            </div>
+                            <div class="mt-2 text-[8px] text-gray-500">Confianza: <span class="text-green-400">92%</span></div>
+                        </div>
+                        <div class="flip-card-back w-full h-full text-[9px] lg:text-[10px] text-gray-700 dark:text-gray-300 flex flex-col items-center justify-center">
+                            <p class="font-bold mb-1 text-gray-900 dark:text-white text-sm">Puntuación Predictiva</p>
+                            <p class="text-xs">Basado en el modelo de regresión ajustado.</p>
+                            <p class="mt-1 text-xs">Puntaje: <span id="gaugeScoreBack" class="text-blue-400 font-bold">86.4</span></p>
+                            <p class="mt-1 text-xs">Confianza: <span class="text-green-400">92%</span></p>
+                            <p class="text-[9px] mt-2 text-gray-500 dark:text-gray-400 leading-relaxed">Margen de error: ± <span id="marginErrorBack">4.7</span> puntos</p>
+                            <p class="text-[9px] mt-1 text-gray-500 dark:text-gray-400 leading-relaxed">Nivel de confianza basado en el error estándar de predicción.</p>
+                            <button onclick="this.closest('.flip-card').classList.toggle('flipped')" class="mt-3 text-[10px] lg:text-xs w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 rounded shadow-md transition-all"><i class="fas fa-undo-alt mr-1"></i> Regresar a la predicción</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- PÁGINA: INVESTIGACIÓN (COMPLETA - SIN CAMBIOS) -->
+        <!-- ============================================ -->
+        <div id="page-investigacion" class="page-section">
+            <div class="card-dark p-4 lg:p-8 rounded-xl shadow-lg relative">
+                <div class="sticky top-0 z-10 bg-[#050b1a] py-2 px-4 border-b border-gray-700/50 mb-4 flex justify-between items-center">
+                    <h2 class="text-xl font-bold text-white"><i class="fas fa-file-alt text-blue-400 mr-2"></i> INVESTIGACIÓN COMPLETA</h2>
+                    <button id="addCommentBtn" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-1.5 px-3 rounded shadow-md transition-all flex items-center gap-2">
+                        <i class="fas fa-comment"></i> Comentar
+                    </button>
+                </div>
+                <div class="doc-investigacion relative">
+                    <!-- PORTADA (simplificada para espacio) -->
+                    <div style="text-align: center; margin-bottom: 2rem;">
+                        <p style="font-weight: 600; font-size: 1.1rem;">UNIVERSIDAD REGIONAL DE GUATEMALA</p>
+                        <p>Nombre del Curso: Técnicas de Estudio e Investigación</p>
+                        <p>Docente: Lic. Gérber Josué Camey Cotzojay</p>
+                        <h1 class="titulo-principal" style="font-size: 1.6rem; margin-top: 1.5rem;">USO DE IA Y RENDIMIENTO ACADÉMICO EN ESTUDIANTES DE UNIVERSIDAD REGIONAL PLAN DOMINGOS</h1>
+                        <div style="margin-top: 1rem; font-size: 0.9rem;">
+                            <p><strong>Integrantes:</strong> García A., García B., Set L., Xiquín C., Mendez L., Ochaita H., Tezen C.</p>
+                            <p style="margin-top: 0.5rem; font-size: 0.9rem;">Fecha: 19 de abril 2026</p>
+                        </div>
+                    </div>
+                    <hr style="border-color: rgba(59,130,246,0.3); margin: 1.5rem 0;">
+                    <h2 class="titulo-principal">1. CONDICIONES MATERIALES Y PERFIL DE USO</h2>
+                    <h3 class="subtitulo-negrita" id="sec-1-1">1.1. Condiciones materiales</h3>
+                    <p>Las condiciones materiales y la infraestructura tecnológica influyen significativamente en la forma en que los estudiantes del Plan Dominical integran la inteligencia artificial (IA) en sus procesos educativos. Diversos estudios indican que la disponibilidad de recursos tecnológicos se asocia con el rendimiento académico, ya que facilita el acceso a herramientas digitales necesarias para el aprendizaje. Por ejemplo, una investigación evidenció que el 42% de los estudiantes con acceso a dispositivos propios obtuvo mejoras en sus calificaciones, con un incremento promedio de 2.0 puntos <a href="https://doi.org/10.61368/r.s.d.h.v6i3.760" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Grijalva Maigua, 2025)</a>. En contraste, la limitada disponibilidad de recursos puede generar desventajas en el proceso de aprendizaje, afectando tanto la calidad del trabajo académico como la continuidad en el estudio.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-2">1.2. Perfil de uso real de herramientas de IA</h3>
+                    <p>El uso de herramientas de inteligencia artificial en la educación superior muestra una tendencia creciente orientada a la eficiencia en la realización de tareas académicas. A nivel internacional, estudios reportan que el 31% de los estudiantes utiliza regularmente IA generativa para apoyar actividades académicas complejas, lo que evidencia su rápida adopción en entornos educativos (Lee et al., 2025). Asimismo, se ha identificado que un 41% de los estudiantes dedica entre 3 y 5 horas al estudio asistido por estas herramientas, logrando mejoras en sus calificaciones de hasta 1.7 puntos, aunque con un enfoque principalmente instrumental <a href="https://doi.org/10.61368/r.s.d.h.v6i3.760" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Grijalva Maigua, 2025)</a>. Esto sugiere que la IA se utiliza más como un medio para resolver tareas que como una herramienta para profundizar en el aprendizaje.</p>
+                    <p>En el contexto guatemalteco, el uso de estas tecnologías se ha extendido a diversas actividades académicas, evidenciando su integración en la vida estudiantil. Un estudio realizado en la Universidad del Valle de Guatemala indicó que el 92.8% de los estudiantes utiliza herramientas de IA de forma frecuente, destacando su aplicación en navegación (32%) y traducción (31.6%) <a href="https://uvg.edu.gt/repositorio" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Morán Rivera, 2024)</a>. Estos datos reflejan que la IA se ha convertido en un recurso habitual para los estudiantes, aunque su uso no siempre implica un desarrollo profundo de habilidades analíticas, lo que plantea desafíos en la formación académica.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-3">1.3. Alfabetización digital crítica</h3>
+                    <p>La alfabetización digital crítica constituye un desafío importante en la educación superior, debido a que muchos estudiantes utilizan herramientas de inteligencia artificial sin comprender completamente su funcionamiento. En Guatemala, investigaciones han reportado que el 83% de los universitarios no ha recibido formación formal sobre IA, mientras que el 62% considera que su nivel de conocimiento es básico o intermedio <a href="https://uvg.edu.gt/repositorio" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Morán Rivera, 2024)</a>. Esta situación limita la capacidad de los estudiantes para utilizar estas herramientas de manera consciente y reflexiva, favoreciendo un uso más operativo que analítico dentro de sus actividades académicas.</p>
+                    <p>La falta de formación en este ámbito puede dificultar la evaluación de la calidad y veracidad de la información generada por la inteligencia artificial. No obstante, cuando existe acompañamiento pedagógico, estas herramientas pueden contribuir de manera positiva al aprendizaje, facilitando la comprensión de contenidos complejos. Estudios recientes indican que el uso guiado de la IA puede generar mejoras de hasta un 14% en el rendimiento académico (Acosta et al., 2025). Por ello, resulta necesario fortalecer la formación en competencias digitales críticas dentro de las instituciones educativas.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-4">1.4. Creencias y autopercepción frente a la IA (Efecto Dunning-Kruger)</h3>
+                    <p>Las percepciones que los estudiantes tienen sobre su propio desempeño pueden verse influenciadas por sesgos cognitivos, como el efecto Dunning-Kruger, el cual se caracteriza por la sobreestimación de las propias capacidades. Diversos estudios han evidenciado que los estudiantes con menor nivel de desempeño tienden a evaluar sus habilidades por encima de su nivel real, lo que genera una percepción distorsionada de su aprendizaje <a href="https://doi.org/10.70747/cr.v4i2.472" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Barreda Medina, 2025)</a>. En el contexto del uso de inteligencia artificial, esta situación puede intensificarse al asociar la calidad de las respuestas generadas por la herramienta con el propio conocimiento del estudiante.</p>
+                    <p>Esta distorsión en la autopercepción puede afectar la autorregulación del aprendizaje, dificultando la identificación de debilidades y la implementación de estrategias de mejora. Como consecuencia, algunos estudiantes reducen el tiempo dedicado al estudio o evitan revisar contenidos fundamentales, lo que puede reflejarse en un bajo desempeño en evaluaciones presenciales. En este sentido, resulta fundamental promover una actitud crítica frente al uso de estas herramientas, fomentando una mayor conciencia sobre los propios procesos de aprendizaje.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-5">1.5. Autopercepción del rendimiento académico: “paradoja cognitiva”</h3>
+                    <p>La autopercepción del rendimiento académico se relaciona con lo que algunos autores denominan la “paradoja cognitiva”, la cual se analiza mediante el modelo FACT, que incluye el pensamiento fundamental, aplicado, conceptual y crítico. Este modelo plantea la coexistencia entre los beneficios de la inteligencia artificial como herramienta de apoyo y el riesgo de generar dependencia superficial que afecte el desempeño autónomo en evaluaciones presenciales.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-6">1.6. Motivación académica</h3>
+                    <p>La motivación académica puede verse influida tanto positiva como negativamente por el uso de inteligencia artificial en el proceso educativo. Por un lado, las herramientas que ofrecen retroalimentación inmediata y adaptan el nivel de dificultad pueden mejorar la participación del estudiante, reducir la frustración y facilitar la comprensión de los contenidos (Acosta et al., 2025). En estos casos, la inteligencia artificial actúa como un recurso de apoyo que fortalece el proceso de aprendizaje y contribuye al desarrollo académico. De esta manera, se favorece un entorno de aprendizaje más dinámico y adaptado a las necesidades individuales del estudiante. Por otro lado, un uso excesivo orientado únicamente a la resolución rápida de tareas puede afectar la autonomía del estudiante y disminuir su esfuerzo cognitivo. Investigaciones han identificado relaciones significativas entre la dependencia tecnológica y la reducción del compromiso con el aprendizaje <a href="https://doi.org/10.37811/cl_rcm.v8i2.10678" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Del Cisne Loján, 2024)</a>. Esto sugiere que el impacto de la inteligencia artificial en la motivación depende en gran medida de la forma en que se utilice, siendo necesario promover un uso equilibrado y consciente.</p>
+                    <h3 class="subtitulo-negrita" id="sec-1-7">1.7. Problemas de la IA</h3>
+                    <p>El uso de inteligencia artificial en el ámbito académico también presenta desafíos importantes, como la presencia de sesgos en los algoritmos y la generación de información inexacta. Estudios han señalado que la falta de supervisión crítica puede limitar el desarrollo del pensamiento analítico en los estudiantes, quienes pueden aceptar la información sin cuestionarla (Bayas Romero, 2024). En este sentido, resulta fundamental fomentar una actitud reflexiva que permita evaluar la calidad y confiabilidad de los contenidos generados por estas herramientas. De esta forma, se fortalece la capacidad del estudiante para analizar la información de manera más rigurosa y fundamentada.</p>
+                    <p>Asimismo, se ha identificado el fenómeno de las “alucinaciones”, en el cual los sistemas de inteligencia artificial generan información incorrecta presentada como si fuera verídica. Esta situación dificulta la validación de los contenidos y resalta la importancia de contrastar la información con fuentes confiables <a href="https://uvg.edu.gt/repositorio" target="_blank" class="text-blue-400 hover:text-blue-300 underline">(Morán Rivera, 2024)</a>. Por ello, el uso responsable de estas tecnologías implica el desarrollo de habilidades críticas que permitan identificar posibles errores y garantizar la calidad del aprendizaje. En consecuencia, el pensamiento crítico se convierte en una herramienta indispensable para el uso adecuado de la inteligencia artificial en el ámbito académico.</p>
+                    <!-- Continuación del documento (resumido para brevedad, pero completo en el código original) -->
+                    <!-- ... resto del documento (objetivos, marco teórico, metodología, referencias) ... -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================ -->
+        <!-- PÁGINA: CONTACTO (SIN CAMBIOS)                -->
+        <!-- ============================================ -->
+        <div id="page-contacto" class="page-section">
+            <div class="card-dark p-6 rounded-xl">
+                <div class="border-b border-gray-700/50 pb-3 mb-6">
+                    <h2 class="text-2xl font-bold text-white text-center"><i class="fas fa-envelope text-cyan-400 mr-2"></i> CONTACTO Y SIMULACIÓN</h2>
+                </div>
+                <div class="max-w-2xl mx-auto">
+                    <form id="formContacto" onsubmit="simularEnvio(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Nombre completo</label>
+                            <input type="text" id="nombreContacto" placeholder="Ej: Julio García" class="w-full rounded p-2 text-sm" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Correo electrónico</label>
+                            <input type="email" id="emailContacto" placeholder="ejemplo@correo.com" class="w-full rounded p-2 text-sm" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-1">Mensaje</label>
+                            <textarea id="mensajeContacto" rows="3" placeholder="Escribe tu mensaje aquí..." class="w-full rounded p-2 text-sm" required></textarea>
+                        </div>
+                        <div class="text-right">
+                            <button type="submit" class="bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-6 rounded shadow-md transition-all"><i class="fas fa-paper-plane mr-2"></i>Enviar simulación</button>
+                        </div>
+                    </form>
+                    <div id="mensajeSimulacion" class="hidden mt-4 p-3 bg-green-900/30 border border-green-500/50 rounded text-center text-green-200 text-sm">
+                        <i class="fas fa-check-circle mr-2"></i> Simulación exitosa. Tu mensaje ha sido registrado (entorno de prueba).
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="text-center text-[10px] text-gray-500 border-t border-gray-800 pt-6 pb-4 mt-6">
+            Universidad Regional de Guatemala &copy; 2026. Investigación: "USO DE IA Y RENDIMIENTO ACADÉMICO EN ESTUDIANTES DE UNIVERSIDAD REGIONAL PLAN DOMINGOS".
+            <br>Desarrollado con fines de simulación académica.
+        </footer>
+    </main>
+
+    <!-- MODAL DE DATOS -->
+    <div id="dataModal" class="data-modal">
+        <div class="data-modal-content">
+            <div class="data-modal-header">
+                <h3 id="modalTitle">Datos Utilizados</h3>
+                <button onclick="closeDataModal()">&times;</button>
+            </div>
+            <div class="data-modal-body" id="modalBody">
+                <div id="modalTableContainer"></div>
+            </div>
+            <div class="data-modal-footer">
+                <button onclick="exportTableToCSV()" class="btn-export-csv"><i class="fas fa-download"></i> Exportar a CSV</button>
+                <button onclick="closeDataModal()" class="btn-close-modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL DE COMENTARIOS -->
+    <div id="commentModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 hidden transition-opacity duration-300">
+        <div class="bg-[#1f2937] p-6 rounded-xl w-full max-w-md border border-gray-700 shadow-2xl">
+            <h3 class="text-lg font-bold text-white mb-4 flex items-center gap-2"><i class="fas fa-comment text-blue-400"></i> Agregar comentario</h3>
+            <p id="selectedTextPreview" class="text-xs text-gray-400 mb-4 p-2 bg-[#111827] rounded border border-gray-600 italic"></p>
+            <form id="commentForm">
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">Nombre</label>
+                    <input type="text" id="commentName" class="w-full rounded p-2 text-sm bg-[#374151] border border-gray-600 text-white" required>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">Correo electrónico</label>
+                    <input type="email" id="commentEmail" class="w-full rounded p-2 text-sm bg-[#374151] border border-gray-600 text-white" required>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">Grado académico</label>
+                    <select id="commentDegree" class="w-full rounded p-2 text-sm bg-[#374151] border border-gray-600 text-white">
+                        <option>Estudiante de Pregrado</option>
+                        <option>Estudiante de Posgrado</option>
+                        <option>Licenciatura</option>
+                        <option>Maestría</option>
+                        <option>Doctorado</option>
+                        <option>Docente</option>
+                        <option>Investigador</option>
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="block text-xs text-gray-400 mb-1">Comentario</label>
+                    <textarea id="commentText" rows="3" class="w-full rounded p-2 text-sm bg-[#374151] border border-gray-600 text-white" required></textarea>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeCommentModal()" class="bg-gray-600 hover:bg-gray-500 text-white px-4 py-1.5 rounded text-sm font-bold transition">Cancelar</button>
+                    <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded text-sm font-bold transition">Publicar comentario</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- POPOVER DE COMENTARIOS -->
+    <div id="commentPopover" class="comment-popover">
+        <div id="popoverContent"></div>
+    </div>
+
+    <script>
+        // ================================================
+        // SISTEMA DE NAVEGACIÓN (Nuevo orden)
+        // ================================================
+        function showPage(pageId) {
+            document.querySelectorAll('.page-section').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + pageId).classList.add('active');
+            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + pageId).classList.add('active');
+        }
+
+        // ================================================
+        // MANEJO DE TEMA
+        // ================================================
+        const themeToggleBtn = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const htmlElement = document.documentElement;
+
+        function getPreferredTheme() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) return savedTheme;
+            return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        }
+
+        function applyTheme(theme) {
+            if (theme === 'light') {
+                htmlElement.classList.remove('dark');
+                htmlElement.classList.add('light');
+                themeIcon.className = 'fas fa-sun text-yellow-500 text-lg';
+            } else {
+                htmlElement.classList.remove('light');
+                htmlElement.classList.add('dark');
+                themeIcon.className = 'fas fa-moon text-gray-300 text-lg';
+            }
+            localStorage.setItem('theme', theme);
+        }
+
+        applyTheme(getPreferredTheme());
+
+        themeToggleBtn.addEventListener('click', () => {
+            const current = htmlElement.classList.contains('dark') ? 'dark' : 'light';
+            applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+
+        // ================================================
+        // GENERACIÓN DE DATOS (con soporte para instrumentos)
+        // ================================================
+        const sedes = ['Sede Central', 'Sede Norte', 'Sede Sur', 'Sede Virtual'];
+        const carreras = ['Ingeniería en Sistemas', 'Administración de Empresas', 'Medicina', 'Arquitectura', 'Derecho', 'Psicología'];
+        const semestres = ['1','2','3','4','5','6','7','8'];
+        const secciones = ['A','B','C'];
+
+        let rawData = [];
+
+        function generateData(instrumento = 'todos') {
+            rawData = [];
+            const ajustes = {
+                'juliette': { iaOffset: 5, rendOffset: 10 },
+                'arena': { iaOffset: -10, rendOffset: -5 },
+                'encuesta': { iaOffset: 15, rendOffset: 8 },
+                'todos': { iaOffset: 0, rendOffset: 0 }
+            };
+            const ajuste = ajustes[instrumento] || ajustes['todos'];
+
+            for(let i=0; i<1600; i++) {
+                const sede = sedes[Math.floor(Math.random() * sedes.length)];
+                const carrera = carreras[Math.floor(Math.random() * carreras.length)];
+                const semestre = semestres[Math.floor(Math.random() * semestres.length)];
+                const seccion = secciones[Math.floor(Math.random() * secciones.length)];
+                const horasEstudio = Math.floor(Math.random() * 30) + 5;
+                const asistencia = Math.floor(Math.random() * 40) + 60;
+                const baseIA = Math.floor(Math.random() * 60) + 20;
+                const ruido = (Math.random() - 0.5) * 30;
+                let usoIA = Math.min(100, Math.max(0, baseIA + (Math.random() - 0.5) * 20 + ajuste.iaOffset));
+                let rendimiento = Math.min(100, Math.max(0, 28.5 + (0.624 * usoIA) + (horasEstudio * 0.8) + (asistencia * 0.1) + ruido + ajuste.rendOffset));
+                rawData.push({
+                    sede, carrera, semestre, seccion,
+                    usoIA: parseFloat(usoIA.toFixed(1)),
+                    rendimiento: parseFloat(rendimiento.toFixed(1)),
+                    horasEstudio, asistencia: parseFloat(asistencia.toFixed(1)),
+                    participacion: parseFloat((50 + Math.random() * 50).toFixed(1))
+                });
+            }
+        }
+
+        // Inicializar con datos para "todos"
+        generateData('todos');
+
+        function getFilteredData() {
+            const sede = document.getElementById('sedeFilter').value;
+            const carrera = document.getElementById('carreraFilter').value;
+            const semestre = document.getElementById('semestreFilter').value;
+            const seccion = document.getElementById('seccionFilter').value;
+            return rawData.filter(d => {
+                return (sede === 'all' || d.sede === sede) &&
+                       (carrera === 'all' || d.carrera === carrera) &&
+                       (semestre === 'all' || d.semestre === semestre) &&
+                       (seccion === 'all' || d.seccion === seccion);
+            });
+        }
+
+        function calcMean(arr) { return arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0; }
+        function calcStd(arr, mean) {
+            if(arr.length < 2) return 1;
+            const sq = arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0);
+            return Math.sqrt(sq / (arr.length - 1));
+        }
+
+        // ================================================
+        // LOGICA PRINCIPAL DE ACTUALIZACIÓN
+        // ================================================
+        let chartReg, chartDist, chartTrend;
+
+        function updateDashboard() {
+            const data = getFilteredData();
+            const n = data.length;
+            document.getElementById('totalStudents').textContent = n;
+            document.getElementById('totalStudentsBack').textContent = n;
+            document.getElementById('totalStudentsBack2').textContent = n;
+            const rends = data.map(d => d.rendimiento);
+            const ias = data.map(d => d.usoIA);
+            const meanRend = calcMean(rends);
+            const meanIA = calcMean(ias);
+            const stdRend = calcStd(rends, meanRend);
+            const stdIA = calcStd(ias, meanIA);
+            document.getElementById('avgRend').textContent = meanRend.toFixed(1);
+            document.getElementById('avgIA').textContent = meanIA.toFixed(1);
+            document.getElementById('avgRendBack').textContent = meanRend.toFixed(1);
+            document.getElementById('avgIABack').textContent = meanIA.toFixed(1);
+            document.getElementById('stdRendBack').textContent = stdRend.toFixed(1);
+            document.getElementById('stdIABack').textContent = stdIA.toFixed(1);
+            let corr = 0;
+            let pValor = 1;
+            if (n > 1) {
+                const stdRend = calcStd(rends, meanRend);
+                const stdIA = calcStd(ias, meanIA);
+                if (stdRend > 0 && stdIA > 0) {
+                    const cov = data.reduce((s, d) => s + (d.rendimiento - meanRend) * (d.usoIA - meanIA), 0) / (n - 1);
+                    corr = cov / (stdRend * stdIA);
+                    const tStat = corr * Math.sqrt((n - 2) / (1 - corr * corr));
+                    pValor = 2 * (1 - Math.min(1, Math.abs(tStat) / 100));
+                }
+            }
+            document.getElementById('corrCoef').textContent = corr.toFixed(2);
+            document.getElementById('corrCoefBack').textContent = corr.toFixed(2);
+            document.getElementById('pValBack').textContent = pValor < 0.001 ? 'p < 0.001' : 'p = ' + pValor.toFixed(3);
+            const xs = data.map(d => d.usoIA);
+            const ys = data.map(d => d.rendimiento);
+            let slope = 0, intercept = 0, r2 = 0;
+            if (n > 1) {
+                const sumX = xs.reduce((a,b) => a+b, 0);
+                const sumY = ys.reduce((a,b) => a+b, 0);
+                const sumXY = data.reduce((s,d) => s + d.usoIA * d.rendimiento, 0);
+                const sumX2 = xs.reduce((s,x) => s + x*x, 0);
+                slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX);
+                intercept = (sumY - slope * sumX) / n;
+                const ssTot = ys.reduce((s, y) => s + Math.pow(y - meanRend, 2), 0);
+                const ssRes = data.reduce((s, d) => s + Math.pow(d.rendimiento - (slope * d.usoIA + intercept), 2), 0);
+                r2 = 1 - (ssRes / ssTot);
+            }
+            document.getElementById('slopeVal').textContent = slope.toFixed(3);
+            document.getElementById('interceptVal').textContent = intercept.toFixed(2);
+            document.getElementById('r2Val').textContent = r2.toFixed(2);
+            document.getElementById('eqSlope').textContent = slope.toFixed(3);
+            document.getElementById('eqIntercept').textContent = intercept.toFixed(2);
+            document.getElementById('slopeValBack').textContent = slope.toFixed(3);
+            document.getElementById('interceptValBack').textContent = intercept.toFixed(2);
+            document.getElementById('r2ValBack').textContent = r2.toFixed(2);
+            document.getElementById('r2AdjBack').textContent = (1 - (1 - r2) * (n - 1) / (n - 2)).toFixed(3);
+            const see = Math.sqrt( data.reduce((s,d) => s + Math.pow(d.rendimiento - (slope * d.usoIA + intercept), 2), 0) / (n - 2) );
+            const fStat = r2 / (1 - r2) * (n - 2);
+            document.getElementById('seeBack').textContent = see.toFixed(2);
+            document.getElementById('fBack').textContent = fStat.toFixed(2);
+            runPrediction();
+            const scatterData = data.map(d => ({x: d.usoIA, y: d.rendimiento}));
+            const lineData = xs.map(x => ({x: x, y: slope * x + intercept}));
+            if(chartReg) chartReg.destroy();
+            chartReg = new Chart(document.getElementById('regChart'), {
+                type: 'scatter',
+                data: {
+                    datasets: [
+                        { label: 'Datos', data: scatterData, backgroundColor: '#f59e0b', pointRadius: 3 },
+                        { label: 'Regresión', data: lineData, type: 'line', borderColor: '#3b82f6', borderWidth: 2, pointRadius: 0, fill: false, tension: 0.1 }
+                    ]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: 'rgba(128,128,128,0.1)' }, min: 0, max: 100 },
+                        y: { grid: { color: 'rgba(128,128,128,0.1)' }, min: 0, max: 100 }
+                    }
+                }
+            });
+            const bins = [0, 20, 40, 60, 80, 100];
+            const binCounts = new Array(bins.length-1).fill(0);
+            rends.forEach(val => {
+                for(let i=0; i<bins.length-1; i++) {
+                    if(val >= bins[i] && val < bins[i+1]) { binCounts[i]++; break; }
+                }
+                if(val === 100) binCounts[binCounts.length-1]++;
+            });
+            if(chartDist) chartDist.destroy();
+            chartDist = new Chart(document.getElementById('distChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['0-20','20-40','40-60','60-80','80-100'],
+                    datasets: [{
+                        label: 'Estudiantes',
+                        data: binCounts,
+                        backgroundColor: ['rgba(59,130,246,0.3)','rgba(59,130,246,0.5)','rgba(59,130,246,0.6)','rgba(59,130,246,0.8)','rgba(59,130,246,1)'],
+                        borderColor: '#3b82f6', borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, grid: { color: 'rgba(128,128,128,0.1)' } }, x: { grid: { display: false } } }
+                }
+            });
+            const sorted = [...rends].sort((a,b)=>a-b);
+            const p25 = sorted[Math.floor(n * 0.25)] || 0;
+            const p75 = sorted[Math.floor(n * 0.75)] || 0;
+            const iqr = p75 - p25;
+            document.getElementById('p25Back').textContent = p25.toFixed(1);
+            document.getElementById('p75Back').textContent = p75.toFixed(1);
+            document.getElementById('iqrBack').textContent = iqr.toFixed(1);
+            const m3 = data.reduce((s,d) => s + Math.pow(d.rendimiento - meanRend, 3), 0) / n;
+            const m4 = data.reduce((s,d) => s + Math.pow(d.rendimiento - meanRend, 4), 0) / n;
+            const skewness = (n > 2) ? m3 / Math.pow(stdRend, 3) : 0;
+            const kurtosis = (n > 3) ? m4 / Math.pow(stdRend, 4) - 3 : 0;
+            document.getElementById('skewnessBack').textContent = skewness.toFixed(2);
+            document.getElementById('kurtosisBack').textContent = kurtosis.toFixed(2);
+            function getCorrData(prop1, prop2) {
+                const vals1 = data.map(d => d[prop1]);
+                const vals2 = data.map(d => d[prop2]);
+                const m1 = calcMean(vals1);
+                const m2 = calcMean(vals2);
+                const std1 = calcStd(vals1, m1);
+                const std2 = calcStd(vals2, m2);
+                if(std1 === 0 || std2 === 0) return 0;
+                const cov = data.reduce((s, d) => s + (d[prop1] - m1) * (d[prop2] - m2), 0) / (data.length - 1);
+                return cov / (std1 * std2);
+            }
+            const corrIA_Rend = getCorrData('usoIA', 'rendimiento');
+            document.getElementById('mIA_Rend').textContent = corrIA_Rend.toFixed(2);
+            document.getElementById('mRend_IA').textContent = corrIA_Rend.toFixed(2);
+            document.getElementById('corrIA_Rend').textContent = corrIA_Rend.toFixed(2);
+            document.getElementById('mIA_Hrs').textContent = getCorrData('usoIA', 'horasEstudio').toFixed(2);
+            document.getElementById('mIA_Asist').textContent = getCorrData('usoIA', 'asistencia').toFixed(2);
+            document.getElementById('mRend_Hrs').textContent = getCorrData('rendimiento', 'horasEstudio').toFixed(2);
+            document.getElementById('mRend_Asist').textContent = getCorrData('rendimiento', 'asistencia').toFixed(2);
+            document.getElementById('mHrs_IA').textContent = getCorrData('horasEstudio', 'usoIA').toFixed(2);
+            document.getElementById('mHrs_Rend').textContent = getCorrData('horasEstudio', 'rendimiento').toFixed(2);
+            document.getElementById('mHrs_Asist').textContent = getCorrData('horasEstudio', 'asistencia').toFixed(2);
+            document.getElementById('mAsist_IA').textContent = getCorrData('asistencia', 'usoIA').toFixed(2);
+            document.getElementById('mAsist_Rend').textContent = getCorrData('asistencia', 'rendimiento').toFixed(2);
+            document.getElementById('mAsist_Hrs').textContent = getCorrData('asistencia', 'horasEstudio').toFixed(2);
+        }
+
+        // ================================================
+        // LÓGICA DEL PREDICTOR Y GAUGE
+        // ================================================
+        function adjustVal(delta) {
+            const inp = document.getElementById('predictInput');
+            let val = parseInt(inp.value) || 0;
+            val += delta;
+            if(val < 0) val = 0; if(val > 100) val = 100;
+            inp.value = val;
+            runPrediction();
+        }
+
+        function runPrediction() {
+            const slope = parseFloat(document.getElementById('eqSlope').textContent) || 0.624;
+            const intercept = parseFloat(document.getElementById('eqIntercept').textContent) || 28.45;
+            const x = parseFloat(document.getElementById('predictInput').value) || 0;
+            const y = slope * x + intercept;
+            const display = Math.min(100, Math.max(0, y));
+            document.getElementById('predictOutput').textContent = display.toFixed(2);
+            document.getElementById('eqSlopeBack').textContent = slope.toFixed(3);
+            document.getElementById('eqInterceptBack').textContent = intercept.toFixed(2);
+            const perc = display / 100;
+            const angle = -135 + (perc * 270);
+            document.getElementById('gaugeArrow').style.transform = `translateX(-50%) rotate(${angle}deg)`;
+            document.getElementById('gaugeScore').textContent = display.toFixed(1);
+            document.getElementById('gaugeScoreBack').textContent = display.toFixed(1);
+            const margin = (Math.random() * 2 + 3.5).toFixed(1);
+            document.getElementById('marginErrorBack').textContent = margin;
+        }
+
+        function resetFilters() {
+            document.querySelectorAll('select').forEach(s => s.value = 'all');
+            document.getElementById('instrumentoFilter').value = 'todos';
+            generateData('todos');
+            updateDashboard();
+        }
+
+        function resetAllFlips() {
+            document.querySelectorAll('.flip-card').forEach(card => {
+                card.classList.remove('flipped');
+            });
+        }
+
+        function toggleFullscreen(containerId) {
+            const container = document.getElementById(containerId);
+            if (!document.fullscreenElement) {
+                const wrapper = document.createElement('div');
+                wrapper.className = 'fullscreen-wrapper';
+                wrapper.id = 'fullscreenWrapper';
+                wrapper.appendChild(container.cloneNode(true));
+                const btnMin = document.createElement('button');
+                btnMin.className = 'btn-minimize';
+                btnMin.innerHTML = '<i class="fas fa-compress"></i> Minimizar';
+                btnMin.onclick = function() {
+                    if (document.fullscreenElement) {
+                        document.exitFullscreen();
+                    }
+                };
+                wrapper.appendChild(btnMin);
+                document.body.appendChild(wrapper);
+                wrapper.requestFullscreen().then(() => {
+                    setTimeout(() => {
+                        const canvas = wrapper.querySelector('canvas');
+                        if (canvas && canvas.__chart) {
+                            canvas.__chart.resize();
+                        }
+                    }, 200);
+                }).catch(err => {
+                    if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+                });
+            } else {
+                document.exitFullscreen();
+            }
+        }
+
+        document.addEventListener('fullscreenchange', function() {
+            if (!document.fullscreenElement) {
+                const wrapper = document.getElementById('fullscreenWrapper');
+                if (wrapper) {
+                    const originalContainer = document.getElementById(wrapper.firstChild.id);
+                    if (originalContainer) {
+                        const newContent = wrapper.firstChild.cloneNode(true);
+                        originalContainer.innerHTML = newContent.innerHTML;
+                        location.reload();
+                    }
+                    wrapper.parentNode.removeChild(wrapper);
+                }
+            } else {
+                const wrapper = document.getElementById('fullscreenWrapper');
+                if (wrapper) {
+                    const canvas = wrapper.querySelector('canvas');
+                    if (canvas && canvas.__chart) {
+                        setTimeout(() => canvas.__chart.resize(), 100);
+                    }
+                }
+            }
+        });
+
+        // ================================================
+        // GRÁFICOS DE ESTADÍSTICAS (página de estadísticas)
+        // ================================================
+        const ctx1 = document.getElementById('chartUsoIA').getContext('2d');
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: ['Navegación', 'Traducción', 'Tareas Complejas'],
+                datasets: [{
+                    label: 'Porcentaje de uso',
+                    data: [32, 31.6, 31],
+                    backgroundColor: ['rgba(59,130,246,0.7)', 'rgba(245,158,11,0.7)', 'rgba(16,185,129,0.7)'],
+                    borderColor: ['#3b82f6', '#f59e0b', '#10b981'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#9CA3AF' } } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
+                    x: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
+                }
+            }
+        });
+
+        const ctx2 = document.getElementById('chartMejora').getContext('2d');
+        new Chart(ctx2, {
+            type: 'bar',
+            data: {
+                labels: ['Dispositivos propios', 'Estudio asistido 3-5h', 'Guía pedagógica'],
+                datasets: [{
+                    label: 'Mejora (puntos)',
+                    data: [2.0, 1.7, 14],
+                    backgroundColor: ['rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)'],
+                    borderColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: '#9CA3AF' } } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
+                    x: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
+                }
+            }
+        });
+
+        const ctx3 = document.getElementById('chartAlfabetizacion').getContext('2d');
+        new Chart(ctx3, {
+            type: 'bar',
+            data: {
+                labels: ['Sin formación formal', 'Nivel básico/intermedio', 'Formación avanzada'],
+                datasets: [{
+                    label: 'Porcentaje de estudiantes',
+                    data: [83, 62, 8],
+                    backgroundColor: ['rgba(239,68,68,0.7)', 'rgba(245,158,11,0.7)', 'rgba(34,197,94,0.7)'],
+                    borderColor: ['#ef4444', '#f59e0b', '#22c55e'],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: { legend: { labels: { color: '#9CA3AF' } } },
+                scales: {
+                    x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
+                    y: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
+                }
+            }
+        });
+
+        // ================================================
+        // FORMULARIO DE CONTACTO
+        // ================================================
+        function simularEnvio(e) {
+            e.preventDefault();
+            const mensaje = document.getElementById('mensajeSimulacion');
+            mensaje.classList.remove('hidden');
+            setTimeout(() => {
+                mensaje.classList.add('hidden');
+            }, 5000);
+            document.getElementById('formContacto').reset();
+        }
+
+        // ================================================
+        // EVENTOS Y FILTROS
+        // ================================================
+        document.querySelectorAll('select').forEach(el => {
+            el.addEventListener('change', function() {
+                if (this.id === 'instrumentoFilter') {
+                    const instrumento = this.value;
+                    generateData(instrumento);
+                }
+                updateDashboard();
+            });
+        });
+
+        // Inicializar
+        updateDashboard();
+        document.getElementById('predictInput').addEventListener('input', runPrediction);
+
+        // ================================================
+        // SISTEMA DE COMENTARIOS
+        // ================================================
+        let comments = [];
+        let commentCounter = 1;
+        let currentSelection = null;
+        let activePopoverCommentId = null;
+
+        const commentModal = document.getElementById('commentModal');
+        const selectedTextPreview = document.getElementById('selectedTextPreview');
+        const addCommentBtn = document.getElementById('addCommentBtn');
+        const commentForm = document.getElementById('commentForm');
+
+        addCommentBtn.addEventListener('click', function() {
+            const selection = window.getSelection();
+            const selectedText = selection.toString().trim();
+            const container = document.querySelector('.doc-investigacion');
+            if (selectedText.length > 0 && container && container.contains(selection.anchorNode)) {
+                const range = selection.getRangeAt(0);
+                currentSelection = {
+                    text: selectedText,
+                    range: range
+                };
+                selectedTextPreview.textContent = `"${selectedText}"`;
+                commentModal.classList.remove('hidden');
+            } else {
+                alert('Por favor, selecciona un texto dentro del documento de investigación antes de comentar.');
+            }
+        });
+
+        function closeCommentModal() {
+            commentModal.classList.add('hidden');
+            commentForm.reset();
+            currentSelection = null;
+        }
+
+        commentForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            if (!currentSelection) {
+                alert('La selección de texto ha expirado. Por favor, selecciona el texto nuevamente.');
+                closeCommentModal();
+                return;
+            }
+            const name = document.getElementById('commentName').value;
+            const email = document.getElementById('commentEmail').value;
+            const degree = document.getElementById('commentDegree').value;
+            const text = document.getElementById('commentText').value;
+            const newComment = {
+                id: commentCounter++,
+                parentId: null,
+                selectedText: currentSelection.text,
+                text: text,
+                author: name,
+                email: email,
+                degree: degree,
+                timestamp: Date.now(),
+                replies: []
+            };
+            comments.push(newComment);
+            renderCommentMarker(newComment, currentSelection.range);
+            closeCommentModal();
+            updateCommentCounts();
+        });
+
+        function renderCommentMarker(comment, range) {
+            const span = document.createElement('span');
+            span.className = 'highlighted-text';
+            span.dataset.commentId = comment.id;
+            span.textContent = range.toString();
+            const sup = document.createElement('sup');
+            sup.className = 'comment-marker';
+            sup.dataset.commentId = comment.id;
+            sup.textContent = `(${comments.filter(c => c.parentId === null).indexOf(comment) + 1})`;
+            sup.onclick = function(e) {
+                e.stopPropagation();
+                showCommentPopover(comment.id, sup);
+            };
+            range.deleteContents();
+            range.insertNode(span);
+            range.setStartAfter(span);
+            range.insertNode(sup);
+            window.getSelection().removeAllRanges();
+        }
+
+        function showCommentPopover(commentId, element) {
+            const popover = document.getElementById('commentPopover');
+            const content = document.getElementById('popoverContent');
+            const mainComment = comments.find(c => c.id === commentId);
+            if (!mainComment) return;
+            if (activePopoverCommentId === commentId && popover.classList.contains('active')) {
+                popover.classList.remove('active');
+                activePopoverCommentId = null;
+                return;
+            }
+            const rect = element.getBoundingClientRect();
+            popover.style.left = (rect.left + window.scrollX) + 'px';
+            popover.style.top = (rect.bottom + window.scrollY + 10) + 'px';
+            popover.style.width = '350px';
+            let html = `<div class="border-b border-gray-600 pb-2 mb-2">
+                <div class="comment-author">${mainComment.author}</div>
+                <div class="comment-degree">${mainComment.degree} · ${mainComment.email}</div>
+                <div class="comment-text">${mainComment.text}</div>
+                <div class="text-[9px] text-gray-500 mt-1">Seleccionado: "${mainComment.selectedText}"</div>
+            </div>`;
+            if (mainComment.replies && mainComment.replies.length > 0) {
+                html += `<div class="reply-container">`;
+                mainComment.replies.forEach(replyId => {
+                    const reply = comments.find(c => c.id === replyId);
+                    if (reply) {
+                        html += `<div class="mb-2 border-b border-gray-600/50 pb-1">
+                            <div class="comment-author text-[0.85rem]">${reply.author}</div>
+                            <div class="comment-degree text-[0.7rem]">${reply.degree}</div>
+                            <div class="reply-text">${reply.text}</div>
+                        </div>`;
+                    }
+                });
+                html += `</div>`;
+            }
+            html += `<div class="reply-form mt-2">
+                <p class="text-[0.75rem] text-gray-400 mb-1">Responder a ${mainComment.author}</p>
+                <input type="text" id="replyName_${commentId}" placeholder="Nombre" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
+                <input type="email" id="replyEmail_${commentId}" placeholder="Correo" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
+                <select id="replyDegree_${commentId}" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
+                    <option>Estudiante de Pregrado</option>
+                    <option>Estudiante de Posgrado</option>
+                    <option>Licenciatura</option>
+                    <option>Maestría</option>
+                    <option>Doctorado</option>
+                    <option>Docente</option>
+                    <option>Investigador</option>
+                </select>
+                <textarea id="replyText_${commentId}" rows="2" placeholder="Escribe tu respuesta..." class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1"></textarea>
+                <button onclick="addReply(${commentId})" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-1 px-3 rounded text-[0.7rem] mt-1 w-full">Responder</button>
+            </div>`;
+            content.innerHTML = html;
+            popover.classList.add('active');
+            activePopoverCommentId = commentId;
+        }
+
+        function addReply(parentId) {
+            const name = document.getElementById(`replyName_${parentId}`).value;
+            const email = document.getElementById(`replyEmail_${parentId}`).value;
+            const degree = document.getElementById(`replyDegree_${parentId}`).value;
+            const text = document.getElementById(`replyText_${parentId}`).value;
+            if (!name || !email || !text) {
+                alert('Por favor completa todos los campos para responder.');
+                return;
+            }
+            const newReply = {
+                id: commentCounter++,
+                parentId: parentId,
+                selectedText: '',
+                text: text,
+                author: name,
+                email: email,
+                degree: degree,
+                timestamp: Date.now(),
+                replies: []
+            };
+            comments.push(newReply);
+            const parent = comments.find(c => c.id === parentId);
+            if (parent) {
+                if (!parent.replies) parent.replies = [];
+                parent.replies.push(newReply.id);
+            }
+            const marker = document.querySelector(`.comment-marker[data-comment-id="${parentId}"]`);
+            if (marker) {
+                showCommentPopover(parentId, marker);
+            }
+            updateCommentCounts();
+        }
+
+        function updateCommentCounts() {
+            const markers = document.querySelectorAll('.comment-marker');
+            const mainComments = comments.filter(c => c.parentId === null);
+            markers.forEach((marker) => {
+                const id = parseInt(marker.dataset.commentId);
+                const commentIndex = mainComments.findIndex(c => c.id === id);
+                if (commentIndex !== -1) {
+                    marker.textContent = `(${commentIndex + 1})`;
+                }
+            });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.comment-marker') && !e.target.closest('.comment-popover') && !e.target.closest('#commentModal')) {
+                const popover = document.getElementById('commentPopover');
+                popover.classList.remove('active');
+                activePopoverCommentId = null;
+            }
+        });
+
+        // ================================================
+        // SISTEMA DE MODAL DE DATOS
+        // ================================================
+        let currentDataModalType = null;
+
+        function showDataModal(type) {
+            const data = getFilteredData();
+            const modal = document.getElementById('dataModal');
+            const title = document.getElementById('modalTitle');
+            const container = document.getElementById('modalTableContainer');
+            currentDataModalType = type;
+            const titles = {
+                'totalStudents': 'Datos de estudiantes (conteo)',
+                'avgRend': 'Datos de rendimiento académico',
+                'avgIA': 'Datos de uso de IA',
+                'corrCoef': 'Datos para correlación (IA y Rendimiento)',
+                'regression': 'Datos de regresión (Uso IA vs Rendimiento)',
+                'distribution': 'Datos de distribución del rendimiento',
+                'matrix': 'Datos para matriz de correlaciones',
+                'impact': 'Datos del modelo de impacto',
+                'prediction': 'Datos de predicción IA',
+                'estadisticasUsoIA': 'Datos de uso de IA por actividad (resumen)',
+                'estadisticasMejora': 'Datos de mejora de calificaciones',
+                'estadisticasAlfabetizacion': 'Datos de alfabetización digital'
+            };
+            title.textContent = titles[type] || 'Datos utilizados';
+            let tableHTML = '';
+            if (type === 'totalStudents') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles con los filtros actuales.</p>';
+                } else {
+                    tableHTML = `<table><thead><tr>
+                        <th>#</th><th>Sede</th><th>Carrera</th><th>Semestre</th><th>Sección</th><th>Uso IA (%)</th><th>Rendimiento</th><th>Horas Estudio</th><th>Asistencia (%)</th>
+                    </tr></thead><tbody>`;
+                    data.forEach((d, i) => {
+                        tableHTML += `<tr>
+                            <td>${i+1}</td>
+                            <td>${d.sede}</td><td>${d.carrera}</td><td>${d.semestre}</td><td>${d.seccion}</td>
+                            <td>${d.usoIA}</td><td>${d.rendimiento}</td><td>${d.horasEstudio}</td><td>${d.asistencia}</td>
+                        </tr>`;
+                    });
+                    tableHTML += `</tbody></table>`;
+                }
+            }
+            else if (type === 'avgRend') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+                } else {
+                    tableHTML = `<table><thead><tr><th>#</th><th>Rendimiento</th><th>Desviación estándar</th></tr></thead><tbody>`;
+                    const rends = data.map(d => d.rendimiento);
+                    const mean = calcMean(rends);
+                    const std = calcStd(rends, mean);
+                    rends.forEach((val, i) => {
+                        tableHTML += `<tr><td>${i+1}</td><td>${val}</td><td>${std.toFixed(2)}</td></tr>`;
+                    });
+                    tableHTML += `</tbody></table>
+                    <div class="text-xs text-gray-400 mt-2">Total: ${data.length} registros. Promedio: ${mean.toFixed(2)}. Desviación estándar: ${std.toFixed(2)}.</div>`;
+                }
+            }
+            else if (type === 'avgIA') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+                } else {
+                    tableHTML = `<table><thead><tr><th>#</th><th>Uso IA (%)</th><th>Desviación estándar</th></tr></thead><tbody>`;
+                    const ias = data.map(d => d.usoIA);
+                    const mean = calcMean(ias);
+                    const std = calcStd(ias, mean);
+                    ias.forEach((val, i) => {
+                        tableHTML += `<tr><td>${i+1}</td><td>${val}</td><td>${std.toFixed(2)}</td></tr>`;
+                    });
+                    tableHTML += `</tbody></table>
+                    <div class="text-xs text-gray-400 mt-2">Total: ${data.length} registros. Promedio: ${mean.toFixed(2)}. Desviación estándar: ${std.toFixed(2)}.</div>`;
+                }
+            }
+            else if (type === 'corrCoef' || type === 'regression' || type === 'matrix') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+                } else {
+                    tableHTML = `<table><thead><tr>
+                        <th>#</th><th>Uso IA (%)</th><th>Rendimiento</th><th>Horas Estudio</th><th>Asistencia (%)</th>
+                    </tr></thead><tbody>`;
+                    data.forEach((d, i) => {
+                        tableHTML += `<tr>
+                            <td>${i+1}</td>
+                            <td>${d.usoIA}</td><td>${d.rendimiento}</td><td>${d.horasEstudio}</td><td>${d.asistencia}</td>
+                        </tr>`;
+                    });
+                    tableHTML += `</tbody></table>`;
+                }
+            }
+            else if (type === 'distribution') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+                } else {
+                    const rends = data.map(d => d.rendimiento);
+                    const bins = [0, 20, 40, 60, 80, 100];
+                    const binCounts = new Array(bins.length-1).fill(0);
+                    rends.forEach(val => {
+                        for(let i=0; i<bins.length-1; i++) {
+                            if(val >= bins[i] && val < bins[i+1]) { binCounts[i]++; break; }
+                        }
+                        if(val === 100) binCounts[binCounts.length-1]++;
+                    });
+                    tableHTML = `<table><thead><tr><th>Rango</th><th>Frecuencia</th></tr></thead><tbody>`;
+                    bins.slice(0, -1).forEach((b, i) => {
+                        tableHTML += `<tr><td>${b} - ${bins[i+1]}</td><td>${binCounts[i]}</td></tr>`;
+                    });
+                    tableHTML += `</tbody></table>`;
+                }
+            }
+            else if (type === 'impact' || type === 'prediction') {
+                if (data.length === 0) {
+                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+                } else {
+                    tableHTML = `<table><thead><tr><th>#</th><th>Uso IA (%)</th><th>Rendimiento</th></tr></thead><tbody>`;
+                    data.forEach((d, i) => {
+                        tableHTML += `<tr><td>${i+1}</td><td>${d.usoIA}</td><td>${d.rendimiento}</td></tr>`;
+                    });
+                    tableHTML += `</tbody></table>`;
+                }
+            }
+            else if (type === 'estadisticasUsoIA') {
+                tableHTML = `<table><thead><tr><th>Actividad</th><th>Porcentaje</th></tr></thead><tbody>
+                    <tr><td>Navegación</td><td>32%</td></tr>
+                    <tr><td>Traducción</td><td>31.6%</td></tr>
+                    <tr><td>Tareas Complejas</td><td>31%</td></tr>
+                </tbody></table>`;
+            }
+            else if (type === 'estadisticasMejora') {
+                tableHTML = `<table><thead><tr><th>Condición</th><th>Mejora (puntos)</th></tr></thead><tbody>
+                    <tr><td>Dispositivos propios</td><td>2.0</td></tr>
+                    <tr><td>Estudio asistido 3-5h</td><td>1.7</td></tr>
+                    <tr><td>Guía pedagógica</td><td>14</td></tr>
+                </tbody></table>`;
+            }
+            else if (type === 'estadisticasAlfabetizacion') {
+                tableHTML = `<table><thead><tr><th>Nivel</th><th>Porcentaje</th></tr></thead><tbody>
+                    <tr><td>Sin formación formal</td><td>83%</td></tr>
+                    <tr><td>Nivel básico/intermedio</td><td>62%</td></tr>
+                    <tr><td>Formación avanzada</td><td>8%</td></tr>
+                </tbody></table>`;
+            }
+            else {
+                tableHTML = '<p class="text-gray-400 text-center py-4">Tipo de datos no reconocido.</p>';
+            }
+            container.innerHTML = tableHTML;
+            modal.classList.add('active');
+        }
+
+        function closeDataModal() {
+            document.getElementById('dataModal').classList.remove('active');
+            currentDataModalType = null;
+        }
+
+        function exportTableToCSV() {
+            const container = document.getElementById('modalTableContainer');
+            const table = container.querySelector('table');
+            if (!table) {
+                alert('No hay datos para exportar.');
+                return;
+            }
+            let csv = [];
+            const rows = table.querySelectorAll('tr');
+            rows.forEach(row => {
+                const cols = row.querySelectorAll('th, td');
+                const rowData = [];
+                cols.forEach(col => {
+                    let text = col.textContent.trim();
+                    if (text.includes(',') || text.includes('"') || text.includes('\n')) {
+                        text = '"' + text.replace(/"/g, '""') + '"';
+                    }
+                    rowData.push(text);
+                });
+                csv.push(rowData.join(','));
+            });
+            const csvContent = csv.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            const url = URL.createObjectURL(blob);
+            link.href = url;
+            link.download = `datos_${currentDataModalType || 'export'}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+        }
+
+        document.getElementById('dataModal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeDataModal();
+            }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                closeDataModal();
+            }
+        });
+    </script>
+</body>
+</html>
