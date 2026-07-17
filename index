@@ -1158,6 +1158,18 @@
 
     <script>
         // ================================================
+        // MANEJO GLOBAL DE ERRORES
+        // Evita que los errores se pierdan silenciosamente registrando
+        // tanto las excepciones no capturadas como los rechazos de promesas.
+        // ================================================
+        window.addEventListener('error', function(e) {
+            console.error('Error no capturado:', e.error || e.message);
+        });
+        window.addEventListener('unhandledrejection', function(e) {
+            console.error('Promesa rechazada sin manejar:', e.reason);
+        });
+
+        // ================================================
         // SISTEMA DE NAVEGACIÓN (Nuevo orden)
         // ================================================
         function showPage(pageId) {
@@ -1175,7 +1187,12 @@
         const htmlElement = document.documentElement;
 
         function getPreferredTheme() {
-            const savedTheme = localStorage.getItem('theme');
+            let savedTheme = null;
+            try {
+                savedTheme = localStorage.getItem('theme');
+            } catch (err) {
+                console.warn('No se pudo leer el tema guardado (localStorage no disponible):', err);
+            }
             if (savedTheme) return savedTheme;
             return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
         }
@@ -1190,7 +1207,11 @@
                 htmlElement.classList.add('dark');
                 themeIcon.className = 'fas fa-moon text-gray-300 text-lg';
             }
-            localStorage.setItem('theme', theme);
+            try {
+                localStorage.setItem('theme', theme);
+            } catch (err) {
+                console.warn('No se pudo guardar el tema (localStorage no disponible):', err);
+            }
         }
 
         applyTheme(getPreferredTheme());
@@ -1333,7 +1354,7 @@
             const scatterData = data.map(d => ({x: d.usoIA, y: d.rendimiento}));
             const lineData = xs.map(x => ({x: x, y: slope * x + intercept}));
             if(chartReg) chartReg.destroy();
-            chartReg = new Chart(document.getElementById('regChart'), {
+            chartReg = createChart('regChart', {
                 type: 'scatter',
                 data: {
                     datasets: [
@@ -1359,7 +1380,7 @@
                 if(val === 100) binCounts[binCounts.length-1]++;
             });
             if(chartDist) chartDist.destroy();
-            chartDist = new Chart(document.getElementById('distChart'), {
+            chartDist = createChart('distChart', {
                 type: 'bar',
                 data: {
                     labels: ['0-20','20-40','40-60','60-80','80-100'],
@@ -1476,6 +1497,12 @@
                 };
                 wrapper.appendChild(btnMin);
                 document.body.appendChild(wrapper);
+                if (!wrapper.requestFullscreen) {
+                    console.error('La API de pantalla completa no está disponible en este navegador.');
+                    if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+                    alert('Tu navegador no admite el modo de pantalla completa.');
+                    return;
+                }
                 wrapper.requestFullscreen().then(() => {
                     setTimeout(() => {
                         const canvas = wrapper.querySelector('canvas');
@@ -1484,10 +1511,17 @@
                         }
                     }, 200);
                 }).catch(err => {
+                    console.error('No se pudo activar el modo de pantalla completa:', err);
                     if (wrapper.parentNode) wrapper.parentNode.removeChild(wrapper);
+                    alert('No se pudo activar el modo de pantalla completa.');
                 });
             } else {
-                document.exitFullscreen();
+                const exitResult = document.exitFullscreen();
+                if (exitResult && typeof exitResult.catch === 'function') {
+                    exitResult.catch(err => {
+                        console.error('No se pudo salir del modo de pantalla completa:', err);
+                    });
+                }
             }
         }
 
@@ -1517,8 +1551,27 @@
         // ================================================
         // GRÁFICOS DE ESTADÍSTICAS (página de estadísticas)
         // ================================================
-        const ctx1 = document.getElementById('chartUsoIA').getContext('2d');
-        new Chart(ctx1, {
+        // Crea un gráfico de forma segura: valida que Chart.js y el canvas existan
+        // y aísla los fallos para que un gráfico roto no impida inicializar el resto.
+        function createChart(canvasId, config) {
+            try {
+                if (typeof Chart === 'undefined') {
+                    console.error(`No se pudo crear el gráfico "${canvasId}": Chart.js no está disponible.`);
+                    return null;
+                }
+                const canvas = document.getElementById(canvasId);
+                if (!canvas) {
+                    console.error(`No se pudo crear el gráfico "${canvasId}": el elemento canvas no existe.`);
+                    return null;
+                }
+                return new Chart(canvas.getContext('2d'), config);
+            } catch (err) {
+                console.error(`Error al crear el gráfico "${canvasId}":`, err);
+                return null;
+            }
+        }
+
+        createChart('chartUsoIA', {
             type: 'bar',
             data: {
                 labels: ['Navegación', 'Traducción', 'Tareas Complejas'],
@@ -1540,8 +1593,7 @@
             }
         });
 
-        const ctx2 = document.getElementById('chartMejora').getContext('2d');
-        new Chart(ctx2, {
+        createChart('chartMejora', {
             type: 'bar',
             data: {
                 labels: ['Dispositivos propios', 'Estudio asistido 3-5h', 'Guía pedagógica'],
@@ -1563,8 +1615,7 @@
             }
         });
 
-        const ctx3 = document.getElementById('chartAlfabetizacion').getContext('2d');
-        new Chart(ctx3, {
+        createChart('chartAlfabetizacion', {
             type: 'bar',
             data: {
                 labels: ['Sin formación formal', 'Nivel básico/intermedio', 'Formación avanzada'],
@@ -1614,7 +1665,11 @@
         });
 
         // Inicializar
-        updateDashboard();
+        try {
+            updateDashboard();
+        } catch (err) {
+            console.error('Error al inicializar el dashboard:', err);
+        }
         document.getElementById('predictInput').addEventListener('input', runPrediction);
 
         // ================================================
@@ -1676,7 +1731,12 @@
                 replies: []
             };
             comments.push(newComment);
-            renderCommentMarker(newComment, currentSelection.range);
+            if (!renderCommentMarker(newComment, currentSelection.range)) {
+                // Revierte el comentario si no se pudo insertar el marcador en el documento.
+                comments.pop();
+                alert('No se pudo agregar el comentario sobre el texto seleccionado. Intenta seleccionar el texto dentro de un mismo párrafo.');
+                return;
+            }
             closeCommentModal();
             updateCommentCounts();
         });
@@ -1694,11 +1754,17 @@
                 e.stopPropagation();
                 showCommentPopover(comment.id, sup);
             };
-            range.deleteContents();
-            range.insertNode(span);
-            range.setStartAfter(span);
-            range.insertNode(sup);
-            window.getSelection().removeAllRanges();
+            try {
+                range.deleteContents();
+                range.insertNode(span);
+                range.setStartAfter(span);
+                range.insertNode(sup);
+                window.getSelection().removeAllRanges();
+                return true;
+            } catch (err) {
+                console.error('No se pudo insertar el marcador de comentario en el documento:', err);
+                return false;
+            }
         }
 
         function showCommentPopover(commentId, element) {
@@ -1985,15 +2051,23 @@
                 csv.push(rowData.join(','));
             });
             const csvContent = csv.join('\n');
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement('a');
-            const url = URL.createObjectURL(blob);
-            link.href = url;
-            link.download = `datos_${currentDataModalType || 'export'}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
-            URL.revokeObjectURL(url);
+            let url = null;
+            let link = null;
+            try {
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                link = document.createElement('a');
+                url = URL.createObjectURL(blob);
+                link.href = url;
+                link.download = `datos_${currentDataModalType || 'export'}.csv`;
+                document.body.appendChild(link);
+                link.click();
+            } catch (err) {
+                console.error('No se pudo exportar la tabla a CSV:', err);
+                alert('No se pudo exportar los datos a CSV.');
+            } finally {
+                if (link && link.parentNode) document.body.removeChild(link);
+                if (url) URL.revokeObjectURL(url);
+            }
         }
 
         document.getElementById('dataModal').addEventListener('click', function(e) {
