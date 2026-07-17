@@ -1158,6 +1158,75 @@
 
     <script>
         // ================================================
+        // UTILIDADES COMPARTIDAS
+        // ================================================
+        const $ = (id) => document.getElementById(id);
+
+        function setText(id, value) {
+            const el = $(id);
+            if (el) el.textContent = value;
+        }
+        function setTextMany(ids, value) {
+            ids.forEach(id => setText(id, value));
+        }
+
+        // --- Estadística ---
+        function calcMean(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0; }
+        function calcStd(arr, mean) {
+            if (arr.length < 2) return 1;
+            const sq = arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0);
+            return Math.sqrt(sq / (arr.length - 1));
+        }
+        function pearson(vals1, vals2) {
+            const n = Math.min(vals1.length, vals2.length);
+            if (n < 2) return 0;
+            const m1 = calcMean(vals1);
+            const m2 = calcMean(vals2);
+            const std1 = calcStd(vals1, m1);
+            const std2 = calcStd(vals2, m2);
+            if (std1 === 0 || std2 === 0) return 0;
+            let cov = 0;
+            for (let i = 0; i < n; i++) cov += (vals1[i] - m1) * (vals2[i] - m2);
+            cov /= (n - 1);
+            return cov / (std1 * std2);
+        }
+        function computeDistribution(values, bins) {
+            const counts = new Array(bins.length - 1).fill(0);
+            values.forEach(val => {
+                for (let i = 0; i < bins.length - 1; i++) {
+                    if (val >= bins[i] && val < bins[i + 1]) { counts[i]++; break; }
+                }
+                if (val === bins[bins.length - 1]) counts[counts.length - 1]++;
+            });
+            return counts;
+        }
+
+        // --- Gráficos ---
+        function createBarChart(target, { labels, label, data, backgroundColor, borderColor, borderWidth = 2, indexAxis }) {
+            const valueAxis = { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } };
+            const catAxis = { grid: { display: false }, ticks: { color: '#9CA3AF' } };
+            const horizontal = indexAxis === 'y';
+            return new Chart(target, {
+                type: 'bar',
+                data: { labels, datasets: [{ label, data, backgroundColor, borderColor, borderWidth }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    indexAxis: indexAxis || 'x',
+                    plugins: { legend: { labels: { color: '#9CA3AF' } } },
+                    scales: horizontal ? { x: valueAxis, y: catAxis } : { y: valueAxis, x: catAxis }
+                }
+            });
+        }
+
+        // --- Tablas de datos ---
+        const NO_DATA_MSG = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
+        function buildTable(headers, rows) {
+            const head = headers.map(h => `<th>${h}</th>`).join('');
+            const body = rows.map(cells => `<tr>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+            return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+        }
+
+        // ================================================
         // SISTEMA DE NAVEGACIÓN (Nuevo orden)
         // ================================================
         function showPage(pageId) {
@@ -1257,13 +1326,6 @@
             });
         }
 
-        function calcMean(arr) { return arr.length ? arr.reduce((a,b) => a+b, 0) / arr.length : 0; }
-        function calcStd(arr, mean) {
-            if(arr.length < 2) return 1;
-            const sq = arr.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0);
-            return Math.sqrt(sq / (arr.length - 1));
-        }
-
         // ================================================
         // LOGICA PRINCIPAL DE ACTUALIZACIÓN
         // ================================================
@@ -1272,36 +1334,25 @@
         function updateDashboard() {
             const data = getFilteredData();
             const n = data.length;
-            document.getElementById('totalStudents').textContent = n;
-            document.getElementById('totalStudentsBack').textContent = n;
-            document.getElementById('totalStudentsBack2').textContent = n;
+            setTextMany(['totalStudents', 'totalStudentsBack', 'totalStudentsBack2'], n);
             const rends = data.map(d => d.rendimiento);
             const ias = data.map(d => d.usoIA);
             const meanRend = calcMean(rends);
             const meanIA = calcMean(ias);
             const stdRend = calcStd(rends, meanRend);
             const stdIA = calcStd(ias, meanIA);
-            document.getElementById('avgRend').textContent = meanRend.toFixed(1);
-            document.getElementById('avgIA').textContent = meanIA.toFixed(1);
-            document.getElementById('avgRendBack').textContent = meanRend.toFixed(1);
-            document.getElementById('avgIABack').textContent = meanIA.toFixed(1);
-            document.getElementById('stdRendBack').textContent = stdRend.toFixed(1);
-            document.getElementById('stdIABack').textContent = stdIA.toFixed(1);
-            let corr = 0;
+            setTextMany(['avgRend', 'avgRendBack'], meanRend.toFixed(1));
+            setTextMany(['avgIA', 'avgIABack'], meanIA.toFixed(1));
+            setText('stdRendBack', stdRend.toFixed(1));
+            setText('stdIABack', stdIA.toFixed(1));
+            const corr = pearson(ias, rends);
             let pValor = 1;
-            if (n > 1) {
-                const stdRend = calcStd(rends, meanRend);
-                const stdIA = calcStd(ias, meanIA);
-                if (stdRend > 0 && stdIA > 0) {
-                    const cov = data.reduce((s, d) => s + (d.rendimiento - meanRend) * (d.usoIA - meanIA), 0) / (n - 1);
-                    corr = cov / (stdRend * stdIA);
-                    const tStat = corr * Math.sqrt((n - 2) / (1 - corr * corr));
-                    pValor = 2 * (1 - Math.min(1, Math.abs(tStat) / 100));
-                }
+            if (n > 1 && corr !== 0) {
+                const tStat = corr * Math.sqrt((n - 2) / (1 - corr * corr));
+                pValor = 2 * (1 - Math.min(1, Math.abs(tStat) / 100));
             }
-            document.getElementById('corrCoef').textContent = corr.toFixed(2);
-            document.getElementById('corrCoefBack').textContent = corr.toFixed(2);
-            document.getElementById('pValBack').textContent = pValor < 0.001 ? 'p < 0.001' : 'p = ' + pValor.toFixed(3);
+            setTextMany(['corrCoef', 'corrCoefBack'], corr.toFixed(2));
+            setText('pValBack', pValor < 0.001 ? 'p < 0.001' : 'p = ' + pValor.toFixed(3));
             const xs = data.map(d => d.usoIA);
             const ys = data.map(d => d.rendimiento);
             let slope = 0, intercept = 0, r2 = 0;
@@ -1316,19 +1367,14 @@
                 const ssRes = data.reduce((s, d) => s + Math.pow(d.rendimiento - (slope * d.usoIA + intercept), 2), 0);
                 r2 = 1 - (ssRes / ssTot);
             }
-            document.getElementById('slopeVal').textContent = slope.toFixed(3);
-            document.getElementById('interceptVal').textContent = intercept.toFixed(2);
-            document.getElementById('r2Val').textContent = r2.toFixed(2);
-            document.getElementById('eqSlope').textContent = slope.toFixed(3);
-            document.getElementById('eqIntercept').textContent = intercept.toFixed(2);
-            document.getElementById('slopeValBack').textContent = slope.toFixed(3);
-            document.getElementById('interceptValBack').textContent = intercept.toFixed(2);
-            document.getElementById('r2ValBack').textContent = r2.toFixed(2);
-            document.getElementById('r2AdjBack').textContent = (1 - (1 - r2) * (n - 1) / (n - 2)).toFixed(3);
+            setTextMany(['slopeVal', 'eqSlope', 'slopeValBack'], slope.toFixed(3));
+            setTextMany(['interceptVal', 'eqIntercept', 'interceptValBack'], intercept.toFixed(2));
+            setTextMany(['r2Val', 'r2ValBack'], r2.toFixed(2));
+            setText('r2AdjBack', (1 - (1 - r2) * (n - 1) / (n - 2)).toFixed(3));
             const see = Math.sqrt( data.reduce((s,d) => s + Math.pow(d.rendimiento - (slope * d.usoIA + intercept), 2), 0) / (n - 2) );
             const fStat = r2 / (1 - r2) * (n - 2);
-            document.getElementById('seeBack').textContent = see.toFixed(2);
-            document.getElementById('fBack').textContent = fStat.toFixed(2);
+            setText('seeBack', see.toFixed(2));
+            setText('fBack', fStat.toFixed(2));
             runPrediction();
             const scatterData = data.map(d => ({x: d.usoIA, y: d.rendimiento}));
             const lineData = xs.map(x => ({x: x, y: slope * x + intercept}));
@@ -1351,13 +1397,7 @@
                 }
             });
             const bins = [0, 20, 40, 60, 80, 100];
-            const binCounts = new Array(bins.length-1).fill(0);
-            rends.forEach(val => {
-                for(let i=0; i<bins.length-1; i++) {
-                    if(val >= bins[i] && val < bins[i+1]) { binCounts[i]++; break; }
-                }
-                if(val === 100) binCounts[binCounts.length-1]++;
-            });
+            const binCounts = computeDistribution(rends, bins);
             if(chartDist) chartDist.destroy();
             chartDist = new Chart(document.getElementById('distChart'), {
                 type: 'bar',
@@ -1380,40 +1420,28 @@
             const p25 = sorted[Math.floor(n * 0.25)] || 0;
             const p75 = sorted[Math.floor(n * 0.75)] || 0;
             const iqr = p75 - p25;
-            document.getElementById('p25Back').textContent = p25.toFixed(1);
-            document.getElementById('p75Back').textContent = p75.toFixed(1);
-            document.getElementById('iqrBack').textContent = iqr.toFixed(1);
+            setText('p25Back', p25.toFixed(1));
+            setText('p75Back', p75.toFixed(1));
+            setText('iqrBack', iqr.toFixed(1));
             const m3 = data.reduce((s,d) => s + Math.pow(d.rendimiento - meanRend, 3), 0) / n;
             const m4 = data.reduce((s,d) => s + Math.pow(d.rendimiento - meanRend, 4), 0) / n;
             const skewness = (n > 2) ? m3 / Math.pow(stdRend, 3) : 0;
             const kurtosis = (n > 3) ? m4 / Math.pow(stdRend, 4) - 3 : 0;
-            document.getElementById('skewnessBack').textContent = skewness.toFixed(2);
-            document.getElementById('kurtosisBack').textContent = kurtosis.toFixed(2);
-            function getCorrData(prop1, prop2) {
-                const vals1 = data.map(d => d[prop1]);
-                const vals2 = data.map(d => d[prop2]);
-                const m1 = calcMean(vals1);
-                const m2 = calcMean(vals2);
-                const std1 = calcStd(vals1, m1);
-                const std2 = calcStd(vals2, m2);
-                if(std1 === 0 || std2 === 0) return 0;
-                const cov = data.reduce((s, d) => s + (d[prop1] - m1) * (d[prop2] - m2), 0) / (data.length - 1);
-                return cov / (std1 * std2);
-            }
+            setText('skewnessBack', skewness.toFixed(2));
+            setText('kurtosisBack', kurtosis.toFixed(2));
+            const getCorrData = (prop1, prop2) => pearson(data.map(d => d[prop1]), data.map(d => d[prop2]));
             const corrIA_Rend = getCorrData('usoIA', 'rendimiento');
-            document.getElementById('mIA_Rend').textContent = corrIA_Rend.toFixed(2);
-            document.getElementById('mRend_IA').textContent = corrIA_Rend.toFixed(2);
-            document.getElementById('corrIA_Rend').textContent = corrIA_Rend.toFixed(2);
-            document.getElementById('mIA_Hrs').textContent = getCorrData('usoIA', 'horasEstudio').toFixed(2);
-            document.getElementById('mIA_Asist').textContent = getCorrData('usoIA', 'asistencia').toFixed(2);
-            document.getElementById('mRend_Hrs').textContent = getCorrData('rendimiento', 'horasEstudio').toFixed(2);
-            document.getElementById('mRend_Asist').textContent = getCorrData('rendimiento', 'asistencia').toFixed(2);
-            document.getElementById('mHrs_IA').textContent = getCorrData('horasEstudio', 'usoIA').toFixed(2);
-            document.getElementById('mHrs_Rend').textContent = getCorrData('horasEstudio', 'rendimiento').toFixed(2);
-            document.getElementById('mHrs_Asist').textContent = getCorrData('horasEstudio', 'asistencia').toFixed(2);
-            document.getElementById('mAsist_IA').textContent = getCorrData('asistencia', 'usoIA').toFixed(2);
-            document.getElementById('mAsist_Rend').textContent = getCorrData('asistencia', 'rendimiento').toFixed(2);
-            document.getElementById('mAsist_Hrs').textContent = getCorrData('asistencia', 'horasEstudio').toFixed(2);
+            setTextMany(['mIA_Rend', 'mRend_IA', 'corrIA_Rend'], corrIA_Rend.toFixed(2));
+            setText('mIA_Hrs', getCorrData('usoIA', 'horasEstudio').toFixed(2));
+            setText('mIA_Asist', getCorrData('usoIA', 'asistencia').toFixed(2));
+            setText('mRend_Hrs', getCorrData('rendimiento', 'horasEstudio').toFixed(2));
+            setText('mRend_Asist', getCorrData('rendimiento', 'asistencia').toFixed(2));
+            setText('mHrs_IA', getCorrData('horasEstudio', 'usoIA').toFixed(2));
+            setText('mHrs_Rend', getCorrData('horasEstudio', 'rendimiento').toFixed(2));
+            setText('mHrs_Asist', getCorrData('horasEstudio', 'asistencia').toFixed(2));
+            setText('mAsist_IA', getCorrData('asistencia', 'usoIA').toFixed(2));
+            setText('mAsist_Rend', getCorrData('asistencia', 'rendimiento').toFixed(2));
+            setText('mAsist_Hrs', getCorrData('asistencia', 'horasEstudio').toFixed(2));
         }
 
         // ================================================
@@ -1429,21 +1457,19 @@
         }
 
         function runPrediction() {
-            const slope = parseFloat(document.getElementById('eqSlope').textContent) || 0.624;
-            const intercept = parseFloat(document.getElementById('eqIntercept').textContent) || 28.45;
-            const x = parseFloat(document.getElementById('predictInput').value) || 0;
+            const slope = parseFloat($('eqSlope').textContent) || 0.624;
+            const intercept = parseFloat($('eqIntercept').textContent) || 28.45;
+            const x = parseFloat($('predictInput').value) || 0;
             const y = slope * x + intercept;
             const display = Math.min(100, Math.max(0, y));
-            document.getElementById('predictOutput').textContent = display.toFixed(2);
-            document.getElementById('eqSlopeBack').textContent = slope.toFixed(3);
-            document.getElementById('eqInterceptBack').textContent = intercept.toFixed(2);
+            setText('predictOutput', display.toFixed(2));
+            setText('eqSlopeBack', slope.toFixed(3));
+            setText('eqInterceptBack', intercept.toFixed(2));
             const perc = display / 100;
             const angle = -135 + (perc * 270);
-            document.getElementById('gaugeArrow').style.transform = `translateX(-50%) rotate(${angle}deg)`;
-            document.getElementById('gaugeScore').textContent = display.toFixed(1);
-            document.getElementById('gaugeScoreBack').textContent = display.toFixed(1);
-            const margin = (Math.random() * 2 + 3.5).toFixed(1);
-            document.getElementById('marginErrorBack').textContent = margin;
+            $('gaugeArrow').style.transform = `translateX(-50%) rotate(${angle}deg)`;
+            setTextMany(['gaugeScore', 'gaugeScoreBack'], display.toFixed(1));
+            setText('marginErrorBack', (Math.random() * 2 + 3.5).toFixed(1));
         }
 
         function resetFilters() {
@@ -1517,74 +1543,29 @@
         // ================================================
         // GRÁFICOS DE ESTADÍSTICAS (página de estadísticas)
         // ================================================
-        const ctx1 = document.getElementById('chartUsoIA').getContext('2d');
-        new Chart(ctx1, {
-            type: 'bar',
-            data: {
-                labels: ['Navegación', 'Traducción', 'Tareas Complejas'],
-                datasets: [{
-                    label: 'Porcentaje de uso',
-                    data: [32, 31.6, 31],
-                    backgroundColor: ['rgba(59,130,246,0.7)', 'rgba(245,158,11,0.7)', 'rgba(16,185,129,0.7)'],
-                    borderColor: ['#3b82f6', '#f59e0b', '#10b981'],
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: '#9CA3AF' } } },
-                scales: {
-                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
-                    x: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
-                }
-            }
+        createBarChart($('chartUsoIA'), {
+            labels: ['Navegación', 'Traducción', 'Tareas Complejas'],
+            label: 'Porcentaje de uso',
+            data: [32, 31.6, 31],
+            backgroundColor: ['rgba(59,130,246,0.7)', 'rgba(245,158,11,0.7)', 'rgba(16,185,129,0.7)'],
+            borderColor: ['#3b82f6', '#f59e0b', '#10b981']
         });
 
-        const ctx2 = document.getElementById('chartMejora').getContext('2d');
-        new Chart(ctx2, {
-            type: 'bar',
-            data: {
-                labels: ['Dispositivos propios', 'Estudio asistido 3-5h', 'Guía pedagógica'],
-                datasets: [{
-                    label: 'Mejora (puntos)',
-                    data: [2.0, 1.7, 14],
-                    backgroundColor: ['rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)'],
-                    borderColor: ['#f59e0b', '#3b82f6', '#10b981'],
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { labels: { color: '#9CA3AF' } } },
-                scales: {
-                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
-                    x: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
-                }
-            }
+        createBarChart($('chartMejora'), {
+            labels: ['Dispositivos propios', 'Estudio asistido 3-5h', 'Guía pedagógica'],
+            label: 'Mejora (puntos)',
+            data: [2.0, 1.7, 14],
+            backgroundColor: ['rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)'],
+            borderColor: ['#f59e0b', '#3b82f6', '#10b981']
         });
 
-        const ctx3 = document.getElementById('chartAlfabetizacion').getContext('2d');
-        new Chart(ctx3, {
-            type: 'bar',
-            data: {
-                labels: ['Sin formación formal', 'Nivel básico/intermedio', 'Formación avanzada'],
-                datasets: [{
-                    label: 'Porcentaje de estudiantes',
-                    data: [83, 62, 8],
-                    backgroundColor: ['rgba(239,68,68,0.7)', 'rgba(245,158,11,0.7)', 'rgba(34,197,94,0.7)'],
-                    borderColor: ['#ef4444', '#f59e0b', '#22c55e'],
-                    borderWidth: 2
-                }]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                indexAxis: 'y',
-                plugins: { legend: { labels: { color: '#9CA3AF' } } },
-                scales: {
-                    x: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#9CA3AF' } },
-                    y: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
-                }
-            }
+        createBarChart($('chartAlfabetizacion'), {
+            labels: ['Sin formación formal', 'Nivel básico/intermedio', 'Formación avanzada'],
+            label: 'Porcentaje de estudiantes',
+            data: [83, 62, 8],
+            backgroundColor: ['rgba(239,68,68,0.7)', 'rgba(245,158,11,0.7)', 'rgba(34,197,94,0.7)'],
+            borderColor: ['#ef4444', '#f59e0b', '#22c55e'],
+            indexAxis: 'y'
         });
 
         // ================================================
@@ -1816,9 +1797,7 @@
 
         function showDataModal(type) {
             const data = getFilteredData();
-            const modal = document.getElementById('dataModal');
-            const title = document.getElementById('modalTitle');
-            const container = document.getElementById('modalTableContainer');
+            const modal = $('dataModal');
             currentDataModalType = type;
             const titles = {
                 'totalStudents': 'Datos de estudiantes (conteo)',
@@ -1834,127 +1813,61 @@
                 'estadisticasMejora': 'Datos de mejora de calificaciones',
                 'estadisticasAlfabetizacion': 'Datos de alfabetización digital'
             };
-            title.textContent = titles[type] || 'Datos utilizados';
-            let tableHTML = '';
+            $('modalTitle').textContent = titles[type] || 'Datos utilizados';
+
+            const emptyOr = (rows, buildFn, emptyMsg = NO_DATA_MSG) => rows.length === 0 ? emptyMsg : buildFn();
+            const statsSummary = (label, values) => {
+                const mean = calcMean(values);
+                const std = calcStd(values, mean);
+                return buildTable(['#', label, 'Desviación estándar'], values.map((val, i) => [i + 1, val, std.toFixed(2)]))
+                    + `<div class="text-xs text-gray-400 mt-2">Total: ${values.length} registros. Promedio: ${mean.toFixed(2)}. Desviación estándar: ${std.toFixed(2)}.</div>`;
+            };
+
+            let tableHTML;
             if (type === 'totalStudents') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles con los filtros actuales.</p>';
-                } else {
-                    tableHTML = `<table><thead><tr>
-                        <th>#</th><th>Sede</th><th>Carrera</th><th>Semestre</th><th>Sección</th><th>Uso IA (%)</th><th>Rendimiento</th><th>Horas Estudio</th><th>Asistencia (%)</th>
-                    </tr></thead><tbody>`;
-                    data.forEach((d, i) => {
-                        tableHTML += `<tr>
-                            <td>${i+1}</td>
-                            <td>${d.sede}</td><td>${d.carrera}</td><td>${d.semestre}</td><td>${d.seccion}</td>
-                            <td>${d.usoIA}</td><td>${d.rendimiento}</td><td>${d.horasEstudio}</td><td>${d.asistencia}</td>
-                        </tr>`;
-                    });
-                    tableHTML += `</tbody></table>`;
-                }
+                tableHTML = emptyOr(data, () => buildTable(
+                    ['#', 'Sede', 'Carrera', 'Semestre', 'Sección', 'Uso IA (%)', 'Rendimiento', 'Horas Estudio', 'Asistencia (%)'],
+                    data.map((d, i) => [i + 1, d.sede, d.carrera, d.semestre, d.seccion, d.usoIA, d.rendimiento, d.horasEstudio, d.asistencia])
+                ), '<p class="text-gray-400 text-center py-4">No hay datos disponibles con los filtros actuales.</p>');
             }
             else if (type === 'avgRend') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
-                } else {
-                    tableHTML = `<table><thead><tr><th>#</th><th>Rendimiento</th><th>Desviación estándar</th></tr></thead><tbody>`;
-                    const rends = data.map(d => d.rendimiento);
-                    const mean = calcMean(rends);
-                    const std = calcStd(rends, mean);
-                    rends.forEach((val, i) => {
-                        tableHTML += `<tr><td>${i+1}</td><td>${val}</td><td>${std.toFixed(2)}</td></tr>`;
-                    });
-                    tableHTML += `</tbody></table>
-                    <div class="text-xs text-gray-400 mt-2">Total: ${data.length} registros. Promedio: ${mean.toFixed(2)}. Desviación estándar: ${std.toFixed(2)}.</div>`;
-                }
+                tableHTML = emptyOr(data, () => statsSummary('Rendimiento', data.map(d => d.rendimiento)));
             }
             else if (type === 'avgIA') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
-                } else {
-                    tableHTML = `<table><thead><tr><th>#</th><th>Uso IA (%)</th><th>Desviación estándar</th></tr></thead><tbody>`;
-                    const ias = data.map(d => d.usoIA);
-                    const mean = calcMean(ias);
-                    const std = calcStd(ias, mean);
-                    ias.forEach((val, i) => {
-                        tableHTML += `<tr><td>${i+1}</td><td>${val}</td><td>${std.toFixed(2)}</td></tr>`;
-                    });
-                    tableHTML += `</tbody></table>
-                    <div class="text-xs text-gray-400 mt-2">Total: ${data.length} registros. Promedio: ${mean.toFixed(2)}. Desviación estándar: ${std.toFixed(2)}.</div>`;
-                }
+                tableHTML = emptyOr(data, () => statsSummary('Uso IA (%)', data.map(d => d.usoIA)));
             }
             else if (type === 'corrCoef' || type === 'regression' || type === 'matrix') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
-                } else {
-                    tableHTML = `<table><thead><tr>
-                        <th>#</th><th>Uso IA (%)</th><th>Rendimiento</th><th>Horas Estudio</th><th>Asistencia (%)</th>
-                    </tr></thead><tbody>`;
-                    data.forEach((d, i) => {
-                        tableHTML += `<tr>
-                            <td>${i+1}</td>
-                            <td>${d.usoIA}</td><td>${d.rendimiento}</td><td>${d.horasEstudio}</td><td>${d.asistencia}</td>
-                        </tr>`;
-                    });
-                    tableHTML += `</tbody></table>`;
-                }
+                tableHTML = emptyOr(data, () => buildTable(
+                    ['#', 'Uso IA (%)', 'Rendimiento', 'Horas Estudio', 'Asistencia (%)'],
+                    data.map((d, i) => [i + 1, d.usoIA, d.rendimiento, d.horasEstudio, d.asistencia])
+                ));
             }
             else if (type === 'distribution') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
-                } else {
-                    const rends = data.map(d => d.rendimiento);
+                tableHTML = emptyOr(data, () => {
                     const bins = [0, 20, 40, 60, 80, 100];
-                    const binCounts = new Array(bins.length-1).fill(0);
-                    rends.forEach(val => {
-                        for(let i=0; i<bins.length-1; i++) {
-                            if(val >= bins[i] && val < bins[i+1]) { binCounts[i]++; break; }
-                        }
-                        if(val === 100) binCounts[binCounts.length-1]++;
-                    });
-                    tableHTML = `<table><thead><tr><th>Rango</th><th>Frecuencia</th></tr></thead><tbody>`;
-                    bins.slice(0, -1).forEach((b, i) => {
-                        tableHTML += `<tr><td>${b} - ${bins[i+1]}</td><td>${binCounts[i]}</td></tr>`;
-                    });
-                    tableHTML += `</tbody></table>`;
-                }
+                    const binCounts = computeDistribution(data.map(d => d.rendimiento), bins);
+                    return buildTable(['Rango', 'Frecuencia'], bins.slice(0, -1).map((b, i) => [`${b} - ${bins[i + 1]}`, binCounts[i]]));
+                });
             }
             else if (type === 'impact' || type === 'prediction') {
-                if (data.length === 0) {
-                    tableHTML = '<p class="text-gray-400 text-center py-4">No hay datos disponibles.</p>';
-                } else {
-                    tableHTML = `<table><thead><tr><th>#</th><th>Uso IA (%)</th><th>Rendimiento</th></tr></thead><tbody>`;
-                    data.forEach((d, i) => {
-                        tableHTML += `<tr><td>${i+1}</td><td>${d.usoIA}</td><td>${d.rendimiento}</td></tr>`;
-                    });
-                    tableHTML += `</tbody></table>`;
-                }
+                tableHTML = emptyOr(data, () => buildTable(
+                    ['#', 'Uso IA (%)', 'Rendimiento'],
+                    data.map((d, i) => [i + 1, d.usoIA, d.rendimiento])
+                ));
             }
             else if (type === 'estadisticasUsoIA') {
-                tableHTML = `<table><thead><tr><th>Actividad</th><th>Porcentaje</th></tr></thead><tbody>
-                    <tr><td>Navegación</td><td>32%</td></tr>
-                    <tr><td>Traducción</td><td>31.6%</td></tr>
-                    <tr><td>Tareas Complejas</td><td>31%</td></tr>
-                </tbody></table>`;
+                tableHTML = buildTable(['Actividad', 'Porcentaje'], [['Navegación', '32%'], ['Traducción', '31.6%'], ['Tareas Complejas', '31%']]);
             }
             else if (type === 'estadisticasMejora') {
-                tableHTML = `<table><thead><tr><th>Condición</th><th>Mejora (puntos)</th></tr></thead><tbody>
-                    <tr><td>Dispositivos propios</td><td>2.0</td></tr>
-                    <tr><td>Estudio asistido 3-5h</td><td>1.7</td></tr>
-                    <tr><td>Guía pedagógica</td><td>14</td></tr>
-                </tbody></table>`;
+                tableHTML = buildTable(['Condición', 'Mejora (puntos)'], [['Dispositivos propios', '2.0'], ['Estudio asistido 3-5h', '1.7'], ['Guía pedagógica', '14']]);
             }
             else if (type === 'estadisticasAlfabetizacion') {
-                tableHTML = `<table><thead><tr><th>Nivel</th><th>Porcentaje</th></tr></thead><tbody>
-                    <tr><td>Sin formación formal</td><td>83%</td></tr>
-                    <tr><td>Nivel básico/intermedio</td><td>62%</td></tr>
-                    <tr><td>Formación avanzada</td><td>8%</td></tr>
-                </tbody></table>`;
+                tableHTML = buildTable(['Nivel', 'Porcentaje'], [['Sin formación formal', '83%'], ['Nivel básico/intermedio', '62%'], ['Formación avanzada', '8%']]);
             }
             else {
                 tableHTML = '<p class="text-gray-400 text-center py-4">Tipo de datos no reconocido.</p>';
             }
-            container.innerHTML = tableHTML;
+            $('modalTableContainer').innerHTML = tableHTML;
             modal.classList.add('active');
         }
 
