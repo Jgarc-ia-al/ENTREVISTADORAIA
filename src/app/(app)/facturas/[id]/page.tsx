@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { formatearGTQ } from "@/lib/gt";
+import { requirePermiso } from "@/lib/session";
+import { PERMISOS, tienePermiso } from "@/lib/permissions";
 import { anularFactura } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,8 @@ export default async function FacturaDetallePage({
 }: {
   params: { id: string };
 }) {
+  const sesion = await requirePermiso(PERMISOS.VENTAS_VER);
+  const puedeAnular = tienePermiso(sesion.permisos, PERMISOS.VENTAS_ANULAR);
   const factura = await prisma.factura.findUnique({
     where: { id: params.id },
     include: { cliente: true, usuario: true, lineas: true },
@@ -24,7 +28,7 @@ export default async function FacturaDetallePage({
         <Link href="/facturas" className="btn-secondary">
           Volver
         </Link>
-        {factura.estado !== "anulada" && (
+        {factura.estado !== "anulada" && puedeAnular && (
           <form action={anularFactura}>
             <input type="hidden" name="id" value={factura.id} />
             <button className="btn-danger">Anular factura</button>

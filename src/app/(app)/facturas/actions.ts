@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { obtenerSesion } from "@/lib/session";
+import { obtenerSesion, assertPermiso } from "@/lib/session";
+import { PERMISOS } from "@/lib/permissions";
 import { calcularTotalesFactura, calcularLinea } from "@/lib/factura";
 
 const lineaSchema = z.object({
@@ -33,6 +34,7 @@ export async function crearFactura(
 ): Promise<FacturaState> {
   const sesion = await obtenerSesion();
   if (!sesion) redirect("/login");
+  assertPermiso(sesion, PERMISOS.VENTAS_CREAR);
 
   let lineasRaw: unknown;
   try {
@@ -122,6 +124,9 @@ export async function crearFactura(
 }
 
 export async function anularFactura(formData: FormData): Promise<void> {
+  const sesion = await obtenerSesion();
+  assertPermiso(sesion, PERMISOS.VENTAS_ANULAR);
+
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   const factura = await prisma.factura.findUnique({

@@ -39,6 +39,7 @@ export const config = {
     "/clientes/:path*",
     "/productos/:path*",
     "/facturas/:path*",
+    "/config/:path*",
     "/login",
   ],
 };

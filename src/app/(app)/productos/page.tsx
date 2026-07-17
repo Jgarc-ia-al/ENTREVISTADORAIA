@@ -1,11 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { formatearGTQ } from "@/lib/gt";
+import { requirePermiso } from "@/lib/session";
+import { PERMISOS, tienePermiso } from "@/lib/permissions";
 import ProductoForm from "./ProductoForm";
 import { ajustarStock } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProductosPage() {
+  const sesion = await requirePermiso(PERMISOS.INVENTARIO_VER);
+  const puedeEditar = tienePermiso(sesion.permisos, PERMISOS.INVENTARIO_EDITAR);
   const productos = await prisma.producto.findMany({
     orderBy: { createdAt: "desc" },
   });
@@ -19,7 +23,7 @@ export default async function ProductosPage() {
         </p>
       </div>
 
-      <ProductoForm />
+      {puedeEditar && <ProductoForm />}
 
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
@@ -29,13 +33,13 @@ export default async function ProductosPage() {
               <th className="px-4 py-3">Producto</th>
               <th className="px-4 py-3">Precio</th>
               <th className="px-4 py-3">Stock</th>
-              <th className="px-4 py-3">Ajustar</th>
+              {puedeEditar && <th className="px-4 py-3">Ajustar</th>}
             </tr>
           </thead>
           <tbody>
             {productos.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-gray-400">
+                <td colSpan={puedeEditar ? 5 : 4} className="px-4 py-6 text-center text-gray-400">
                   No hay productos registrados.
                 </td>
               </tr>
@@ -63,20 +67,22 @@ export default async function ProductosPage() {
                       {p.stock} {bajo && "· bajo"}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-1">
-                      <form action={ajustarStock}>
-                        <input type="hidden" name="id" value={p.id} />
-                        <input type="hidden" name="delta" value="-1" />
-                        <button className="btn-secondary px-2 py-1 text-xs">−</button>
-                      </form>
-                      <form action={ajustarStock}>
-                        <input type="hidden" name="id" value={p.id} />
-                        <input type="hidden" name="delta" value="1" />
-                        <button className="btn-secondary px-2 py-1 text-xs">+</button>
-                      </form>
-                    </div>
-                  </td>
+                  {puedeEditar && (
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        <form action={ajustarStock}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="delta" value="-1" />
+                          <button className="btn-secondary px-2 py-1 text-xs">−</button>
+                        </form>
+                        <form action={ajustarStock}>
+                          <input type="hidden" name="id" value={p.id} />
+                          <input type="hidden" name="delta" value="1" />
+                          <button className="btn-secondary px-2 py-1 text-xs">+</button>
+                        </form>
+                      </div>
+                    </td>
+                  )}
                 </tr>
               );
             })}

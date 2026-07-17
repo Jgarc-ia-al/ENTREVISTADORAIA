@@ -1,10 +1,14 @@
 import { prisma } from "@/lib/prisma";
+import { requirePermiso } from "@/lib/session";
+import { PERMISOS, tienePermiso } from "@/lib/permissions";
 import ClienteForm from "./ClienteForm";
 import { eliminarCliente } from "./actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function ClientesPage() {
+  const sesion = await requirePermiso(PERMISOS.CLIENTES_VER);
+  const puedeEditar = tienePermiso(sesion.permisos, PERMISOS.CLIENTES_EDITAR);
   const clientes = await prisma.cliente.findMany({
     orderBy: { createdAt: "desc" },
     include: { _count: { select: { facturas: true } } },
@@ -19,7 +23,7 @@ export default async function ClientesPage() {
         </p>
       </div>
 
-      <ClienteForm />
+      {puedeEditar && <ClienteForm />}
 
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">
@@ -49,7 +53,7 @@ export default async function ClientesPage() {
                 <td className="px-4 py-3 text-gray-500">{c.telefono ?? "—"}</td>
                 <td className="px-4 py-3">{c._count.facturas}</td>
                 <td className="px-4 py-3 text-right">
-                  {c._count.facturas === 0 && (
+                  {puedeEditar && c._count.facturas === 0 && (
                     <form action={eliminarCliente}>
                       <input type="hidden" name="id" value={c.id} />
                       <button className="text-xs font-medium text-red-600 hover:underline">

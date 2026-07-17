@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { formatearGTQ } from "@/lib/gt";
+import { requirePermiso } from "@/lib/session";
+import { PERMISOS, tienePermiso } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export default async function FacturasPage() {
+  const sesion = await requirePermiso(PERMISOS.VENTAS_VER);
+  const puedeCrear = tienePermiso(sesion.permisos, PERMISOS.VENTAS_CREAR);
   const facturas = await prisma.factura.findMany({
     orderBy: { numero: "desc" },
     include: { cliente: true },
@@ -19,9 +23,11 @@ export default async function FacturasPage() {
             Facturas emitidas (FEL / SAT Guatemala).
           </p>
         </div>
-        <Link href="/facturas/nueva" className="btn-primary">
-          + Nueva factura
-        </Link>
+        {puedeCrear && (
+          <Link href="/facturas/nueva" className="btn-primary">
+            + Nueva factura
+          </Link>
+        )}
       </div>
 
       <div className="card overflow-x-auto p-0">

@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { obtenerSesion, assertPermiso } from "@/lib/session";
+import { PERMISOS } from "@/lib/permissions";
 
 export interface ProductoState {
   error?: string;
@@ -17,6 +19,9 @@ export async function crearProducto(
   _prev: ProductoState,
   formData: FormData
 ): Promise<ProductoState> {
+  const sesion = await obtenerSesion();
+  assertPermiso(sesion, PERMISOS.INVENTARIO_EDITAR);
+
   const codigo = String(formData.get("codigo") ?? "").trim();
   const nombre = String(formData.get("nombre") ?? "").trim();
   const descripcion = String(formData.get("descripcion") ?? "").trim();
@@ -51,6 +56,9 @@ export async function crearProducto(
 }
 
 export async function ajustarStock(formData: FormData): Promise<void> {
+  const sesion = await obtenerSesion();
+  assertPermiso(sesion, PERMISOS.INVENTARIO_EDITAR);
+
   const id = String(formData.get("id") ?? "");
   const delta = Math.trunc(aNumero(formData.get("delta")));
   if (!id || !delta) return;

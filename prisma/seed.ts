@@ -1,18 +1,49 @@
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { ROLES_BASE, serializePermisos } from "../src/lib/permissions";
 
 const prisma = new PrismaClient();
 
 async function main() {
+  // Empresa por defecto (una empresa por instalación en esta versión).
+  await prisma.empresa.upsert({
+    where: { id: "empresa" },
+    update: {},
+    create: {
+      id: "empresa",
+      nombre: "Mi Empresa, S.A.",
+      nit: "CF",
+      regimenIsr: "General",
+      serieFactura: "A",
+    },
+  });
+
+  // Roles base (RBAC estilo Odoo/SAP).
+  for (const r of ROLES_BASE) {
+    await prisma.role.upsert({
+      where: { nombre: r.nombre },
+      update: { descripcion: r.descripcion, permisos: serializePermisos(r.permisos), sistema: true },
+      create: {
+        nombre: r.nombre,
+        descripcion: r.descripcion,
+        permisos: serializePermisos(r.permisos),
+        sistema: true,
+      },
+    });
+  }
+
+  const adminRole = await prisma.role.findUnique({ where: { nombre: "Administrador" } });
+
   const password = await bcrypt.hash("admin123", 10);
   await prisma.user.upsert({
     where: { email: "admin@erp.gt" },
-    update: {},
+    update: { roleId: adminRole?.id ?? null },
     create: {
       nombre: "Administrador",
       email: "admin@erp.gt",
       password,
       rol: "admin",
+      roleId: adminRole?.id ?? null,
     },
   });
 

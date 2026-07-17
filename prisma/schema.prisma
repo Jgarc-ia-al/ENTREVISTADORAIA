@@ -7,16 +7,46 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Empresa {
+  id           String   @id @default("empresa")
+  nombre       String   @default("Mi Empresa, S.A.")
+  nombreComercial String?
+  nit          String   @default("CF")
+  direccion    String?
+  telefono     String?
+  email        String?
+  regimenIsr   String   @default("General") // General | Pequeño Contribuyente
+  moneda       String   @default("GTQ")
+  ivaTasa      Float    @default(0.12)
+  serieFactura String   @default("A")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  nombre      String   @unique
+  descripcion String?
+  permisos    String   @default("") // claves de permiso separadas por coma; "*" = todo
+  sistema     Boolean  @default(false) // roles base no eliminables
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  usuarios User[]
+}
+
 model User {
   id        String   @id @default(cuid())
   nombre    String
   email     String   @unique
   password  String
-  rol       String   @default("admin") // admin | vendedor | contador
+  rol       String   @default("admin") // etiqueta legado; el control real es roleId
+  roleId    String?
   activo    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  role     Role?     @relation(fields: [roleId], references: [id])
   facturas Factura[]
 }
 

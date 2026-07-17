@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
+import { requirePermiso } from "@/lib/session";
+import { PERMISOS } from "@/lib/permissions";
 import FacturaForm from "./FacturaForm";
 
 export const dynamic = "force-dynamic";
 
 export default async function NuevaFacturaPage() {
+  await requirePermiso(PERMISOS.VENTAS_CREAR);
   const [clientes, productos] = await Promise.all([
     prisma.cliente.findMany({ orderBy: { nombre: "asc" } }),
     prisma.producto.findMany({

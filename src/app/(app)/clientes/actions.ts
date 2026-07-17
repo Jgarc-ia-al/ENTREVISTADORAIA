@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import { obtenerSesion, assertPermiso } from "@/lib/session";
+import { PERMISOS } from "@/lib/permissions";
 import { validarNIT, limpiarNIT, validarEmail } from "@/lib/gt";
 
 export interface ClienteState {
@@ -13,6 +15,9 @@ export async function crearCliente(
   _prev: ClienteState,
   formData: FormData
 ): Promise<ClienteState> {
+  const sesion = await obtenerSesion();
+  assertPermiso(sesion, PERMISOS.CLIENTES_EDITAR);
+
   const nombre = String(formData.get("nombre") ?? "").trim();
   const nitRaw = String(formData.get("nit") ?? "").trim() || "CF";
   const email = String(formData.get("email") ?? "").trim();
@@ -42,6 +47,9 @@ export async function crearCliente(
 }
 
 export async function eliminarCliente(formData: FormData): Promise<void> {
+  const sesion = await obtenerSesion();
+  assertPermiso(sesion, PERMISOS.CLIENTES_EDITAR);
+
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   const facturas = await prisma.factura.count({ where: { clienteId: id } });

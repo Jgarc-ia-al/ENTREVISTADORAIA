@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { crearSesion, cerrarSesion } from "@/lib/session";
+import { parsePermisos, WILDCARD } from "@/lib/permissions";
 
 export interface LoginState {
   error?: string;
@@ -20,7 +21,10 @@ export async function login(
     return { error: "Ingresa tu correo y contraseña." };
   }
 
-  const user = await prisma.user.findUnique({ where: { email } });
+  const user = await prisma.user.findUnique({
+    where: { email },
+    include: { role: true },
+  });
   if (!user || !user.activo) {
     return { error: "Credenciales inválidas." };
   }
@@ -30,11 +34,19 @@ export async function login(
     return { error: "Credenciales inválidas." };
   }
 
+  // Sin rol asignado, un usuario "admin" legado conserva acceso total.
+  const permisos = user.role
+    ? parsePermisos(user.role.permisos)
+    : user.rol === "admin"
+      ? [WILDCARD]
+      : [];
+
   await crearSesion({
     userId: user.id,
     nombre: user.nombre,
     email: user.email,
-    rol: user.rol,
+    rol: user.role?.nombre ?? user.rol,
+    permisos,
   });
 
   redirect("/dashboard");
