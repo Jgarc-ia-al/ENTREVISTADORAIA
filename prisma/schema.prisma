@@ -1,0 +1,89 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  nombre    String
+  email     String   @unique
+  password  String
+  rol       String   @default("admin") // admin | vendedor | contador
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  facturas Factura[]
+}
+
+model Cliente {
+  id           String   @id @default(cuid())
+  nombre       String
+  nit          String   @default("CF") // NIT o "CF" (consumidor final)
+  email        String?
+  telefono     String?
+  direccion    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  facturas Factura[]
+}
+
+model Producto {
+  id          String   @id @default(cuid())
+  codigo      String   @unique
+  nombre      String
+  descripcion String?
+  precio      Float    @default(0) // precio de venta sin IVA, en GTQ
+  costo       Float    @default(0)
+  stock       Int      @default(0)
+  stockMinimo Int      @default(0)
+  categoria   String?
+  activo      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lineas LineaFactura[]
+}
+
+model Factura {
+  id          String   @id @default(cuid())
+  serie       String   @default("A")
+  numero      Int
+  clienteId   String
+  usuarioId   String
+  estado      String   @default("emitida") // emitida | anulada
+  fecha       DateTime @default(now())
+  // FEL: Factura Electrónica en Línea (SAT Guatemala)
+  felUuid     String? // UUID de autorización del certificador
+  felSerie    String?
+  felNumero   String?
+  subtotal    Float    @default(0) // base sin IVA
+  iva         Float    @default(0) // monto de IVA (12%)
+  total       Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  cliente Cliente        @relation(fields: [clienteId], references: [id])
+  usuario User           @relation(fields: [usuarioId], references: [id])
+  lineas  LineaFactura[]
+
+  @@unique([serie, numero])
+}
+
+model LineaFactura {
+  id          String @id @default(cuid())
+  facturaId   String
+  productoId  String
+  descripcion String
+  cantidad    Int    @default(1)
+  precioUnit  Float  @default(0) // precio unitario sin IVA
+  total       Float  @default(0) // cantidad * precioUnit (sin IVA)
+
+  factura  Factura  @relation(fields: [facturaId], references: [id], onDelete: Cascade)
+  producto Producto @relation(fields: [productoId], references: [id])
+}
