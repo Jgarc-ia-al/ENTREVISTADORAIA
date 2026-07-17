@@ -1158,6 +1158,20 @@
 
     <script>
         // ================================================
+        // UTILIDADES DE SEGURIDAD
+        // ================================================
+        // Escapa entidades HTML para evitar XSS al insertar
+        // contenido proporcionado por el usuario en el DOM.
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // ================================================
         // SISTEMA DE NAVEGACIÓN (Nuevo orden)
         // ================================================
         function showPage(pageId) {
@@ -1716,10 +1730,10 @@
             popover.style.top = (rect.bottom + window.scrollY + 10) + 'px';
             popover.style.width = '350px';
             let html = `<div class="border-b border-gray-600 pb-2 mb-2">
-                <div class="comment-author">${mainComment.author}</div>
-                <div class="comment-degree">${mainComment.degree} · ${mainComment.email}</div>
-                <div class="comment-text">${mainComment.text}</div>
-                <div class="text-[9px] text-gray-500 mt-1">Seleccionado: "${mainComment.selectedText}"</div>
+                <div class="comment-author">${escapeHtml(mainComment.author)}</div>
+                <div class="comment-degree">${escapeHtml(mainComment.degree)} · ${escapeHtml(mainComment.email)}</div>
+                <div class="comment-text">${escapeHtml(mainComment.text)}</div>
+                <div class="text-[9px] text-gray-500 mt-1">Seleccionado: "${escapeHtml(mainComment.selectedText)}"</div>
             </div>`;
             if (mainComment.replies && mainComment.replies.length > 0) {
                 html += `<div class="reply-container">`;
@@ -1727,16 +1741,16 @@
                     const reply = comments.find(c => c.id === replyId);
                     if (reply) {
                         html += `<div class="mb-2 border-b border-gray-600/50 pb-1">
-                            <div class="comment-author text-[0.85rem]">${reply.author}</div>
-                            <div class="comment-degree text-[0.7rem]">${reply.degree}</div>
-                            <div class="reply-text">${reply.text}</div>
+                            <div class="comment-author text-[0.85rem]">${escapeHtml(reply.author)}</div>
+                            <div class="comment-degree text-[0.7rem]">${escapeHtml(reply.degree)}</div>
+                            <div class="reply-text">${escapeHtml(reply.text)}</div>
                         </div>`;
                     }
                 });
                 html += `</div>`;
             }
             html += `<div class="reply-form mt-2">
-                <p class="text-[0.75rem] text-gray-400 mb-1">Responder a ${mainComment.author}</p>
+                <p class="text-[0.75rem] text-gray-400 mb-1">Responder a ${escapeHtml(mainComment.author)}</p>
                 <input type="text" id="replyName_${commentId}" placeholder="Nombre" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
                 <input type="email" id="replyEmail_${commentId}" placeholder="Correo" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
                 <select id="replyDegree_${commentId}" class="w-full p-1.5 text-xs bg-[#374151] border border-gray-600 text-white rounded mb-1">
